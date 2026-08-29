@@ -30,6 +30,10 @@ import {
 } from "./validation";
 
 import { geocodeAddressNominatim } from "./geocode";
+import {
+  readPropertyGscStatuses,
+  refreshActivePropertyGsc,
+} from "@/modules/articles/gsc-index";
 
 // -------------------------------------------------------------
 // Helpers
@@ -126,7 +130,8 @@ export const listPropertiesAdmin: RouteHandler<{ Querystring: PropertyListQuery 
     }, scope);
 
     reply.header("x-total-count", String(total ?? 0));
-    return reply.send(items);
+    const gscBySlug = await readPropertyGscStatuses(items.map((item) => item.slug));
+    return reply.send(items.map((item) => ({ ...item, gsc: gscBySlug.get(item.slug) ?? null })));
   } catch (err) {
     req.log.error({ err }, "properties_admin_list_failed");
     return reply.code(500).send({ error: { message: "properties_admin_list_failed" } });
@@ -140,10 +145,30 @@ export const getPropertyAdmin: RouteHandler<{ Params: { id: string } }> = async 
   try {
     const row = await getPropertyByIdAdminRepo(req.params.id, actorScope(req));
     if (!row) return reply.code(404).send({ error: { message: "not_found" } });
-    return reply.send(row);
+    const gscBySlug = await readPropertyGscStatuses([row.slug]);
+    return reply.send({ ...row, gsc: gscBySlug.get(row.slug) ?? null });
   } catch (err) {
     req.log.error({ err }, "properties_admin_get_failed");
     return reply.code(500).send({ error: { message: "properties_admin_get_failed" } });
+  }
+};
+
+export const refreshPropertiesGscAdmin: RouteHandler = async (req, reply) => {
+  try {
+    return reply.send(await refreshActivePropertyGsc());
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "gsc_refresh_failed";
+    req.log.error({ err: error }, "properties_gsc_refresh_failed");
+    if (message === "gsc_oauth_missing") {
+      return reply.code(409).send({
+        error: "gsc_oauth_missing",
+        message: "Google Search Console bağlantısı yapılandırılmamış.",
+      });
+    }
+    return reply.code(502).send({
+      error: "gsc_refresh_failed",
+      message: "Google indeks durumları yenilenemedi.",
+    });
   }
 };
 

@@ -24,7 +24,7 @@ export interface VariantListParams {
   sub_category_id?: string;
   unit_id?: string;
   value_type?: VariantValueType;
-  is_active?: boolean;
+  is_active?: boolean | 0 | 1;
   is_filterable?: boolean;
   limit?: number;
   offset?: number;
@@ -48,4 +48,3 @@ export interface VariantCreatePayload {
 }
 
 export type VariantPatchPayload = Partial<VariantCreatePayload>;
-

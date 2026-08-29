@@ -47,6 +47,10 @@ export function articlePublicUrl(slug: string): string {
   return `${publicOrigin()}/haberler/${encodeURIComponent(slug)}`;
 }
 
+export function propertyPublicUrl(slug: string): string {
+  return `${publicOrigin()}/ilan/${encodeURIComponent(slug)}`;
+}
+
 export function classifyArticleGsc(
   verdict: string | null,
   coverage: string | null,
@@ -84,8 +88,11 @@ function buildStatus(url: string, row?: GscCacheRow): ArticleGscStatus {
   };
 }
 
-export async function readArticleGscStatuses(slugs: string[]): Promise<Map<string, ArticleGscStatus>> {
-  const urls = slugs.filter(Boolean).map(articlePublicUrl);
+async function readGscStatuses(
+  slugs: string[],
+  urlForSlug: (slug: string) => string,
+): Promise<Map<string, ArticleGscStatus>> {
+  const urls = slugs.filter(Boolean).map(urlForSlug);
   const rowsByUrl = new Map<string, GscCacheRow>();
   if (urls.length) {
     try {
@@ -104,10 +111,18 @@ export async function readArticleGscStatuses(slugs: string[]): Promise<Map<strin
 
   const bySlug = new Map<string, ArticleGscStatus>();
   for (const slug of slugs) {
-    const url = articlePublicUrl(slug);
+    const url = urlForSlug(slug);
     bySlug.set(slug, buildStatus(url, rowsByUrl.get(url)));
   }
   return bySlug;
+}
+
+export function readArticleGscStatuses(slugs: string[]): Promise<Map<string, ArticleGscStatus>> {
+  return readGscStatuses(slugs, articlePublicUrl);
+}
+
+export function readPropertyGscStatuses(slugs: string[]): Promise<Map<string, ArticleGscStatus>> {
+  return readGscStatuses(slugs, propertyPublicUrl);
 }
 
 async function googleCredentials() {
@@ -175,11 +190,7 @@ async function saveInspection(url: string, result: Awaited<ReturnType<typeof ins
   );
 }
 
-export async function refreshPublishedArticleGsc(): Promise<{ total: number; checked: number; failed: number }> {
-  const [rows] = await pool.query<Array<RowDataPacket & { slug: string }>>(
-    "SELECT slug FROM articles WHERE is_published = 1 ORDER BY id ASC",
-  );
-  const urls = rows.map((row) => articlePublicUrl(row.slug));
+async function refreshUrls(urls: string[]): Promise<{ total: number; checked: number; failed: number }> {
   if (!urls.length) return { total: 0, checked: 0, failed: 0 };
   const auth = await googleAccessToken();
   let cursor = 0;
@@ -201,4 +212,18 @@ export async function refreshPublishedArticleGsc(): Promise<{ total: number; che
 
   await Promise.all(Array.from({ length: Math.min(3, urls.length) }, () => worker()));
   return { total: urls.length, checked, failed };
+}
+
+export async function refreshPublishedArticleGsc(): Promise<{ total: number; checked: number; failed: number }> {
+  const [rows] = await pool.query<Array<RowDataPacket & { slug: string }>>(
+    "SELECT slug FROM articles WHERE is_published = 1 ORDER BY id ASC",
+  );
+  return refreshUrls(rows.map((row) => articlePublicUrl(row.slug)));
+}
+
+export async function refreshActivePropertyGsc(): Promise<{ total: number; checked: number; failed: number }> {
+  const [rows] = await pool.query<Array<RowDataPacket & { slug: string }>>(
+    "SELECT slug FROM properties WHERE is_active = 1 ORDER BY created_at ASC",
+  );
+  return refreshUrls(rows.map((row) => propertyPublicUrl(row.slug)));
 }

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { RefreshCw, Plus, Pencil, Trash2 } from 'lucide-react';
+import { RefreshCw, Plus, Pencil, Trash2, SearchCheck } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -32,13 +32,14 @@ import {
   useListProductsAdminQuery,
   useDeleteProductAdminMutation,
   useUpdateProductAdminMutation,
+  useRefreshProductsGscAdminMutation,
 } from '@/integrations/endpoints/admin/products_admin.endpoints';
-import { useListUsersAdminQuery } from '@/integrations/endpoints/admin/users/auth_admin.endpoints';
 import { useListCategoriesAdminQuery } from '@/integrations/endpoints/admin/categories_admin.endpoints';
 import { useListSubCategoriesAdminQuery } from '@/integrations/endpoints/admin/subcategories_admin.endpoints';
 import { useStatusQuery } from '@/integrations/hooks';
 import { normalizeMeFromStatus, type AuthStatusResponse } from '@/integrations/shared';
 import type { AdminProductDto } from '@/integrations/shared/product_admin.types';
+import { scoreProductSeoQuality } from '@/integrations/shared/product-seo-quality';
 
 const isTruthy = (v: unknown) => v === 1 || v === true || v === '1' || v === 'true';
 
@@ -91,20 +92,6 @@ export default function ProductsListPanel() {
   );
 
   const items: AdminProductDto[] = productData?.items ?? [];
-  const { data: users = [] } = useListUsersAdminQuery(
-    isAdmin ? { limit: 2000, offset: 0 } : undefined,
-    { skip: !isAdmin, refetchOnMountOrArgChange: true },
-  );
-
-  const ownerNameById = React.useMemo(() => {
-    const map = new Map<string, string>();
-    for (const u of users ?? []) {
-      const id = String(u?.id ?? '').trim();
-      if (!id) continue;
-      map.set(id, String(u?.full_name || u?.email || id));
-    }
-    return map;
-  }, [users]);
   const categoryNameById = React.useMemo(() => {
     const m = new Map<string, string>();
     for (const c of categories as any[]) {
@@ -115,10 +102,26 @@ export default function ProductsListPanel() {
     return m;
   }, [categories]);
 
+  const seoById = React.useMemo(() => new Map(items.map((item) => [
+    item.id,
+    scoreProductSeoQuality(item),
+  ])), [items]);
+
   const [updateProduct] = useUpdateProductAdminMutation();
   const [deleteProduct, { isLoading: isDeleting }] = useDeleteProductAdminMutation();
+  const [refreshProductsGsc, { isLoading: isRefreshingGsc }] = useRefreshProductsGscAdminMutation();
 
-  const isLoading = isFetching || isDeleting;
+  const isLoading = isFetching || isDeleting || isRefreshingGsc;
+
+  const handleRefreshGsc = async () => {
+    try {
+      const result = await refreshProductsGsc().unwrap();
+      toast.success(`Google indeks durumu güncellendi: ${result.checked}/${result.total}`);
+      await refetch();
+    } catch (error: any) {
+      toast.error(error?.data?.message || 'Google indeks durumları güncellenemedi.');
+    }
+  };
 
   const handleToggleActive = async (item: AdminProductDto, value: boolean) => {
     try {
@@ -157,7 +160,11 @@ export default function ProductsListPanel() {
               <p className="text-sm text-muted-foreground">{t('header.description')}</p>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="outline" size="icon" onClick={() => refetch()} disabled={isLoading}>
+              <Button variant="outline" onClick={handleRefreshGsc} disabled={isLoading}>
+                <SearchCheck className={`mr-2 h-4 w-4 ${isRefreshingGsc ? 'animate-pulse' : ''}`} />
+                İndeks durumunu güncelle
+              </Button>
+              <Button aria-label="İlan listesini yenile" variant="outline" size="icon" onClick={() => refetch()} disabled={isLoading}>
                 <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
               </Button>
               <Button onClick={() => router.push('/admin/ilanlar/new')}>
@@ -292,9 +299,7 @@ export default function ProductsListPanel() {
                       : '';
                   const ownerLabel = ownerId
                     ? ownerNameFromApi ||
-                      (isAdmin
-                      ? ownerNameById.get(ownerId) || ownerId
-                      : 'Kendi ilani')
+                      (isAdmin ? ownerId : 'Kendi ilani')
                     : '—';
 
                   return (
@@ -310,6 +315,26 @@ export default function ProductsListPanel() {
                           {item.listing_no && (
                             <span className="ml-2 text-muted-foreground">[{item.listing_no}]</span>
                           )}
+                        </div>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {(() => {
+                            const seo = seoById.get(item.id);
+                            return seo ? (
+                              <Badge
+                                variant="outline"
+                                className={seo.level === 'ready' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : seo.level === 'publishable' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-red-200 bg-red-50 text-red-700'}
+                              >
+                                SEO {seo.score}/100 · {seo.gate_passed ? 'Hazır' : 'Sert kapı'}
+                              </Badge>
+                            ) : null;
+                          })()}
+                          <Badge
+                            variant="outline"
+                            className={item.gsc?.category === 'indexed' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : item.gsc?.category === 'not_indexed' ? 'border-amber-200 bg-amber-50 text-amber-700' : item.gsc?.category === 'issue' ? 'border-red-200 bg-red-50 text-red-700' : 'text-muted-foreground'}
+                            title={item.gsc?.checked_at ? `Son kontrol: ${new Date(item.gsc.checked_at).toLocaleString('tr-TR')}` : 'Henüz denetlenmedi'}
+                          >
+                            {item.gsc?.label ?? 'Google: Denetlenmedi'}
+                          </Badge>
                         </div>
                       </TableCell>
 
@@ -354,6 +379,7 @@ export default function ProductsListPanel() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={`${item.title || 'İlan'} düzenle`}
                             disabled={isLoading}
                             onClick={() => router.push(`/admin/ilanlar/${item.id}`)}
                           >
@@ -362,6 +388,7 @@ export default function ProductsListPanel() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            aria-label={`${item.title || 'İlan'} sil`}
                             disabled={isLoading}
                             onClick={() => handleDelete(item)}
                           >

@@ -15,10 +15,9 @@ export interface ListingTagListParams {
   q?: string;
   category_id?: string;
   sub_category_id?: string;
-  is_active?: boolean;
+  is_active?: boolean | 0 | 1;
   limit?: number;
   offset?: number;
   sort?: 'name' | 'display_order' | 'created_at' | 'updated_at';
   order?: 'asc' | 'desc';
 }
-

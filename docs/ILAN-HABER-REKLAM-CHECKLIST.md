@@ -276,6 +276,17 @@
 - [x] Google durum yenileme düğmesini canlı yönetici oturumuyla çalıştır ve OAuth kapısını doğrula
 - [x] Kabul: frontend/backend/admin typecheck, test, production build ve sitemap smoke yeşil
 
+## WP-14 — İlan SEO puanı, GSC görünürlüğü ve sekmeli düzen
+
+- [x] `/admin/ilanlar` listesinde ilan bazında 100 üzerinden SEO puanı, sert yayın kapısı
+      ve önbellekten okunan Google indeks durumu göster
+- [x] Aktif ilanların Search Console URL Denetleme durumunu açık kullanıcı eylemiyle
+      yenileyen buton ekle; normal liste okumalarında Google kotası tüketme
+- [x] İlan detayını Genel, İçerik, Medya & SEO ve Yayın & Özellikler sekmelerine ayır
+- [x] Detay SEO sekmesinde canlı kontrol listesi, iyileştirme önerileri, indeks durumu,
+      son kontrol zamanı ve Search Console bağlantısını göster
+- [x] Kabul: backend build, admin production build ve ilan SEO birim testleri yeşil
+
 ---
 
 ## Sıralama ve bağımlılık

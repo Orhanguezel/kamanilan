@@ -10,6 +10,7 @@ import {
   createPropertyAdmin,
   updatePropertyAdmin,
   removePropertyAdmin,
+  refreshPropertiesGscAdmin,
 } from "./admin.controller";
 
 const BASE = "/properties";
@@ -18,8 +19,9 @@ export async function registerPropertiesAdmin(app: FastifyInstance) {
   const guard = makeAdminPermissionGuard('admin.properties') as any;
 
   app.get(`${BASE}`, { preHandler: guard }, listPropertiesAdmin);
-  app.get(`${BASE}/:id`, { preHandler: guard }, getPropertyAdmin);
+  app.post(`${BASE}/gsc/refresh`, { preHandler: guard }, refreshPropertiesGscAdmin);
   app.get(`${BASE}/by-slug/:slug`, { preHandler: guard }, getPropertyBySlugAdmin);
+  app.get(`${BASE}/:id`, { preHandler: guard }, getPropertyAdmin);
 
   app.post(`${BASE}`, { preHandler: guard }, createPropertyAdmin);
   app.patch(`${BASE}/:id`, { preHandler: guard }, updatePropertyAdmin);

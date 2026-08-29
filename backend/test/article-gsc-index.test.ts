@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 process.env.JWT_SECRET ||= "test-jwt-secret";
 process.env.COOKIE_SECRET ||= "test-cookie-secret";
 
-const { articlePublicUrl, classifyArticleGsc } = await import("../src/modules/articles/gsc-index");
+const { articlePublicUrl, propertyPublicUrl, classifyArticleGsc } = await import("../src/modules/articles/gsc-index");
 
 describe("article GSC status classification", () => {
   it("marks PASS and submitted pages as indexed", () => {
@@ -35,6 +35,9 @@ describe("article GSC status classification", () => {
     try {
       expect(articlePublicUrl("ornek-haber")).toBe(
         "https://www.kamanilan.com/haberler/ornek-haber",
+      );
+      expect(propertyPublicUrl("ornek-ilan")).toBe(
+        "https://www.kamanilan.com/ilan/ornek-ilan",
       );
     } finally {
       if (previousNodeEnv === undefined) delete process.env.NODE_ENV;

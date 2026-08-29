@@ -48,6 +48,15 @@ export const productsAdminApi = baseApi.injectEndpoints({
       providesTags: (result, error, { id }) => [{ type: 'AdminProducts', id }],
     }),
 
+    refreshProductsGscAdmin: build.mutation<{ total: number; checked: number; failed: number }, void>({
+      query: () => ({
+        url: '/admin/properties/gsc/refresh',
+        method: 'POST',
+        credentials: 'include',
+      }),
+      invalidatesTags: [{ type: 'AdminProducts', id: 'LIST' }],
+    }),
+
     // POST /admin/properties
     createProductAdmin: build.mutation<AdminProductDto, AdminProductCreatePayload>({
       query: (body) => ({
@@ -93,6 +102,7 @@ export const {
   useListProductsAdminQuery,
   useLazyListProductsAdminQuery,
   useGetProductAdminQuery,
+  useRefreshProductsGscAdminMutation,
   useCreateProductAdminMutation,
   useUpdateProductAdminMutation,
   useDeleteProductAdminMutation,

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, FileText, ImageIcon, Save, Send } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -27,6 +28,7 @@ import {
   useGetProductAdminQuery,
   useCreateProductAdminMutation,
   useUpdateProductAdminMutation,
+  useRefreshProductsGscAdminMutation,
 } from '@/integrations/endpoints/admin/products_admin.endpoints';
 import { useListCategoriesAdminQuery } from '@/integrations/endpoints/admin/categories_admin.endpoints';
 import { useListSubCategoriesAdminQuery } from '@/integrations/endpoints/admin/subcategories_admin.endpoints';
@@ -39,6 +41,7 @@ import type { ListingBrandView } from '@/integrations/shared/brand';
 import type { ListingTagView } from '@/integrations/shared/listing_tag';
 import type { VariantView } from '@/integrations/shared/variants_admin.types';
 import type { AdminProductCreatePayload } from '@/integrations/shared/product_admin.types';
+import ProductSeoPanel from './product-seo-panel';
 
 interface Props {
   id: string;
@@ -130,6 +133,7 @@ export default function ProductDetailClient({ id }: Props) {
   const { data: ownerUser } = useGetUserAdminQuery({ id: ownerId }, { skip: !ownerId });
   const [createProduct, { isLoading: isCreating }] = useCreateProductAdminMutation();
   const [updateProduct, { isLoading: isUpdating }] = useUpdateProductAdminMutation();
+  const [refreshProductsGsc, { isLoading: isRefreshingGsc }] = useRefreshProductsGscAdminMutation();
 
   const { data: categories = [] } = useListCategoriesAdminQuery(
     { is_active: true, limit: 500, offset: 0, sort: 'display_order', order: 'asc' } as any,
@@ -138,7 +142,7 @@ export default function ProductDetailClient({ id }: Props) {
   const { data: subcategories = [] } = useListSubCategoriesAdminQuery(
     {
       category_id: form.category_id || undefined,
-      is_active: true,
+      is_active: 1,
       limit: 500,
       offset: 0,
       sort: 'display_order',
@@ -151,7 +155,7 @@ export default function ProductDetailClient({ id }: Props) {
     {
       category_id: form.category_id || undefined,
       sub_category_id: form.sub_category_id || undefined,
-      is_active: true,
+      is_active: 1,
       limit: 300,
       offset: 0,
       sort: 'display_order',
@@ -163,7 +167,7 @@ export default function ProductDetailClient({ id }: Props) {
     {
       category_id: form.category_id || undefined,
       sub_category_id: form.sub_category_id || undefined,
-      is_active: true,
+      is_active: 1,
       limit: 300,
       offset: 0,
       sort: 'display_order',
@@ -175,8 +179,8 @@ export default function ProductDetailClient({ id }: Props) {
     {
       category_id: form.category_id || undefined,
       sub_category_id: form.sub_category_id || undefined,
-      is_active: true,
-      limit: 500,
+      is_active: 1,
+      limit: 200,
       offset: 0,
       sort: 'display_order',
       order: 'asc',
@@ -246,7 +250,7 @@ export default function ProductDetailClient({ id }: Props) {
     if (next.length !== form.tag_ids.length) setForm((p) => ({ ...p, tag_ids: next }));
   }, [listingTags, form.tag_ids]);
 
-  const isLoading = isFetching || isCreating || isUpdating;
+  const isLoading = isFetching || isCreating || isUpdating || isRefreshingGsc;
   const ownerName =
     (typeof item?.owner_name === 'string' && item.owner_name.trim() ? item.owner_name.trim() : '') ||
     ownerUser?.full_name ||
@@ -255,6 +259,16 @@ export default function ProductDetailClient({ id }: Props) {
     '—';
 
   const onBack = () => router.push('/admin/ilanlar');
+
+  const onRefreshGsc = async () => {
+    try {
+      const result = await refreshProductsGsc().unwrap();
+      toast.success(`Google indeks durumu güncellendi: ${result.checked}/${result.total}`);
+      await refetch();
+    } catch (error: any) {
+      toast.error(error?.data?.message || 'Google indeks durumları güncellenemedi.');
+    }
+  };
 
   const onSave = async () => {
     if (!form.title.trim() || !form.slug.trim()) {
@@ -355,254 +369,102 @@ export default function ProductDetailClient({ id }: Props) {
 
       <Card>
         <CardContent className="pt-6 space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 space-y-6">
-              <div className="grid grid-cols-2 gap-4">
+          <Tabs defaultValue="general" className="gap-4">
+            <div className="overflow-x-auto pb-1">
+              <TabsList className="h-11 min-w-max rounded-full bg-muted/70 p-1">
+                <TabsTrigger value="general" className="rounded-full px-4"><FileText />Genel</TabsTrigger>
+                <TabsTrigger value="content" className="rounded-full px-4"><FileText />İçerik</TabsTrigger>
+                <TabsTrigger value="media-seo" className="rounded-full px-4"><ImageIcon />Medya & SEO</TabsTrigger>
+                <TabsTrigger value="publish" className="rounded-full px-4"><Send />Yayın & Özellikler</TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent value="general" className="space-y-6 rounded-xl border bg-card p-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2"><Label>{t('form.titleLabel')}</Label><Input value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} disabled={isLoading} /></div>
+                <div className="space-y-2"><Label>{t('form.slugLabel')}</Label><Input className="font-mono" value={form.slug} onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))} disabled={isLoading} /></div>
+                <div className="space-y-2"><Label>{t('form.statusLabel')}</Label><Input value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))} disabled={isLoading} /></div>
+                <div className="space-y-2"><Label>{t('form.badgeTextLabel')}</Label><Input value={form.badge_text} onChange={(e) => setForm((p) => ({ ...p, badge_text: e.target.value }))} disabled={isLoading} /></div>
+              </div>
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="space-y-2"><Label>{t('form.cityLabel')}</Label><Input value={form.city} onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))} disabled={isLoading} /></div>
+                <div className="space-y-2"><Label>{t('form.districtLabel')}</Label><Input value={form.district} onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))} disabled={isLoading} /></div>
+                <div className="space-y-2"><Label>{t('form.neighborhoodLabel')}</Label><Input value={form.neighborhood} onChange={(e) => setForm((p) => ({ ...p, neighborhood: e.target.value }))} disabled={isLoading} /></div>
+              </div>
+              <div className="space-y-2"><Label>{t('form.addressLabel')}</Label><Input value={form.address} onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))} disabled={isLoading} /></div>
+              <div className="grid gap-4 md:grid-cols-3">
                 <div className="space-y-2">
-                  <Label>{t('form.titleLabel')}</Label>
-                  <Input value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} disabled={isLoading} />
+                  <Label>{t('form.categoryLabel')}</Label>
+                  <Select value={form.category_id || 'none'} onValueChange={(v) => setForm((p) => ({ ...p, category_id: v === 'none' ? '' : v, sub_category_id: '', brand_id: '', tag_ids: [], variant_values: {} }))} disabled={isLoading}>
+                    <SelectTrigger><SelectValue placeholder={t('list.allCategories')} /></SelectTrigger>
+                    <SelectContent><SelectItem value="none">—</SelectItem>{categories.map((cat: any) => <SelectItem key={cat.id} value={String(cat.id)}>{cat.name || cat.slug}</SelectItem>)}</SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>{t('form.slugLabel')}</Label>
-                  <Input value={form.slug} onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))} disabled={isLoading} />
+                  <Label>{t('form.subcategoryLabel')}</Label>
+                  <Select value={form.sub_category_id || 'none'} onValueChange={(v) => setForm((p) => ({ ...p, sub_category_id: v === 'none' ? '' : v }))} disabled={isLoading || !form.category_id}>
+                    <SelectTrigger><SelectValue placeholder={t('list.allSubcategories')} /></SelectTrigger>
+                    <SelectContent><SelectItem value="none">—</SelectItem>{subcategories.map((sub: any) => <SelectItem key={sub.id} value={String(sub.id)}>{sub.name || sub.slug}</SelectItem>)}</SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>{t('form.brandLabel')}</Label>
+                  <Select value={form.brand_id || 'none'} onValueChange={(v) => setForm((p) => ({ ...p, brand_id: v === 'none' ? '' : v }))} disabled={isLoading || !form.category_id}>
+                    <SelectTrigger><SelectValue placeholder={t('form.brandPlaceholder')} /></SelectTrigger>
+                    <SelectContent><SelectItem value="none">—</SelectItem>{brands.map((brand: ListingBrandView) => <SelectItem key={brand.id} value={String(brand.id)}>{brand.name}</SelectItem>)}</SelectContent>
+                  </Select>
                 </div>
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>{t('form.statusLabel')}</Label>
-                  <Input value={form.status} onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))} disabled={isLoading} />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t('form.badgeTextLabel')}</Label>
-                  <Input value={form.badge_text} onChange={(e) => setForm((p) => ({ ...p, badge_text: e.target.value }))} disabled={isLoading} />
-                </div>
+              <div className="grid gap-4 md:grid-cols-3">
+                <div className="space-y-2"><Label>{t('form.priceLabel')}</Label><Input type="number" step="0.01" value={form.price} onChange={(e) => setForm((p) => ({ ...p, price: e.target.value }))} disabled={isLoading} /></div>
+                <div className="space-y-2"><Label>{t('form.currencyLabel')}</Label><Input value={form.currency} onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value }))} disabled={isLoading} /></div>
+                <div className="space-y-2"><Label>{t('form.minPriceAdminLabel')}</Label><Input type="number" step="0.01" value={form.min_price_admin} onChange={(e) => setForm((p) => ({ ...p, min_price_admin: e.target.value }))} disabled={isLoading} /></div>
               </div>
+            </TabsContent>
 
-              <div className="grid grid-cols-3 gap-4">
+            <TabsContent value="content" className="space-y-6 rounded-xl border bg-card p-4">
+              <div className="space-y-2"><Label>{t('form.excerptLabel')}</Label><Textarea value={form.excerpt} onChange={(e) => setForm((p) => ({ ...p, excerpt: e.target.value }))} disabled={isLoading} rows={3} /></div>
+              <div className="space-y-2"><Label>{t('form.descriptionLabel')}</Label><RichContentEditor value={form.description} onChange={(v) => setForm((p) => ({ ...p, description: v }))} disabled={isLoading} height="440px" /></div>
+              <div className="grid gap-6 lg:grid-cols-2">
                 <div className="space-y-2">
-                  <Label>{t('form.cityLabel')}</Label>
-                  <Input value={form.city} onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))} disabled={isLoading} />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t('form.districtLabel')}</Label>
-                  <Input value={form.district} onChange={(e) => setForm((p) => ({ ...p, district: e.target.value }))} disabled={isLoading} />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t('form.neighborhoodLabel')}</Label>
-                  <Input value={form.neighborhood} onChange={(e) => setForm((p) => ({ ...p, neighborhood: e.target.value }))} disabled={isLoading} />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>{t('form.addressLabel')}</Label>
-                <Input value={form.address} onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))} disabled={isLoading} />
-              </div>
-
-              <div className="grid grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label>{t('form.priceLabel')}</Label>
-                  <Input type="number" step="0.01" value={form.price} onChange={(e) => setForm((p) => ({ ...p, price: e.target.value }))} disabled={isLoading} />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t('form.currencyLabel')}</Label>
-                  <Input value={form.currency} onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value }))} disabled={isLoading} />
-                </div>
-                <div className="space-y-2">
-                  <Label>{t('form.minPriceAdminLabel')}</Label>
-                  <Input type="number" step="0.01" value={form.min_price_admin} onChange={(e) => setForm((p) => ({ ...p, min_price_admin: e.target.value }))} disabled={isLoading} />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>{t('form.excerptLabel')}</Label>
-                <Textarea value={form.excerpt} onChange={(e) => setForm((p) => ({ ...p, excerpt: e.target.value }))} disabled={isLoading} rows={2} />
-              </div>
-
-              <div className="space-y-2">
-                <Label>{t('form.descriptionLabel')}</Label>
-                <RichContentEditor value={form.description} onChange={(v) => setForm((p) => ({ ...p, description: v }))} disabled={isLoading} />
-              </div>
-
-              <div className="space-y-2">
-                <Label>{t('form.tagsLabel')}</Label>
-                <div className="max-h-44 overflow-auto rounded-md border p-2 space-y-2">
-                  {listingTags.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">{t('form.noTags')}</p>
-                  ) : (
-                    listingTags.map((tag: ListingTagView) => {
-                      const checked = form.tag_ids.includes(String(tag.id));
-                      return (
-                        <label key={tag.id} className="flex items-center gap-2 text-sm">
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4"
-                            checked={checked}
-                            disabled={isLoading}
-                            onChange={(e) => {
-                              const curr = form.tag_ids;
-                              const next = e.target.checked
-                                ? Array.from(new Set([...curr, String(tag.id)]))
-                                : curr.filter((x) => String(x) !== String(tag.id));
-                              setForm((p) => ({ ...p, tag_ids: next }));
-                            }}
-                          />
-                          <span>{tag.name}</span>
-                        </label>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {variants.length > 0 ? (
-                <div className="space-y-2">
-                  <Label>{t('form.variantsLabel')}</Label>
-                  <div className="space-y-3 rounded-md border p-3">
-                    {variants.map((v: VariantView) => (
-                      <div key={v.id} className="grid grid-cols-2 gap-3">
-                        <div className="text-sm text-muted-foreground">{v.name}</div>
-                        <Input
-                          value={form.variant_values[String(v.id)] || ''}
-                          onChange={(e) =>
-                            setForm((p) => ({
-                              ...p,
-                              variant_values: { ...p.variant_values, [String(v.id)]: e.target.value },
-                            }))
-                          }
-                          disabled={isLoading}
-                        />
-                      </div>
+                  <Label>{t('form.tagsLabel')}</Label>
+                  <div className="max-h-52 space-y-2 overflow-auto rounded-md border p-3">
+                    {listingTags.length === 0 ? <p className="text-xs text-muted-foreground">{t('form.noTags')}</p> : listingTags.map((tag: ListingTagView) => (
+                      <label key={tag.id} className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={form.tag_ids.includes(String(tag.id))} disabled={isLoading} onChange={(e) => setForm((p) => ({ ...p, tag_ids: e.target.checked ? Array.from(new Set([...p.tag_ids, String(tag.id)])) : p.tag_ids.filter((value) => value !== String(tag.id)) }))} />{tag.name}</label>
                     ))}
                   </div>
                 </div>
-              ) : null}
-            </div>
-
-            <div className="space-y-6">
-              <div className="space-y-2">
-                <Label>{t('form.categoryLabel')}</Label>
-                <Select
-                  value={form.category_id || 'none'}
-                  onValueChange={(v) => {
-                    setForm((p) => ({
-                      ...p,
-                      category_id: v === 'none' ? '' : v,
-                      sub_category_id: '',
-                      brand_id: '',
-                      tag_ids: [],
-                      variant_values: {},
-                    }));
-                  }}
-                  disabled={isLoading}
-                >
-                  <SelectTrigger><SelectValue placeholder={t('list.allCategories')} /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">—</SelectItem>
-                    {categories.map((cat: any) => (
-                      <SelectItem key={cat.id} value={String(cat.id)}>{cat.name || cat.slug}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {variants.length ? <div className="space-y-2"><Label>{t('form.variantsLabel')}</Label><div className="space-y-3 rounded-md border p-3">{variants.map((variant: VariantView) => <div key={variant.id} className="grid grid-cols-2 items-center gap-3"><span className="text-sm text-muted-foreground">{variant.name}</span><Input value={form.variant_values[String(variant.id)] || ''} onChange={(e) => setForm((p) => ({ ...p, variant_values: { ...p.variant_values, [String(variant.id)]: e.target.value } }))} disabled={isLoading} /></div>)}</div></div> : null}
               </div>
+            </TabsContent>
 
-              <div className="space-y-2">
-                <Label>{t('form.subcategoryLabel')}</Label>
-                <Select
-                  value={form.sub_category_id || 'none'}
-                  onValueChange={(v) => setForm((p) => ({ ...p, sub_category_id: v === 'none' ? '' : v }))}
-                  disabled={isLoading || !form.category_id}
-                >
-                  <SelectTrigger><SelectValue placeholder={t('list.allSubcategories')} /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">—</SelectItem>
-                    {subcategories.map((sub: any) => (
-                      <SelectItem key={sub.id} value={String(sub.id)}>{sub.name || sub.slug}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            <TabsContent value="media-seo" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+              <div className="space-y-5 rounded-xl border bg-card p-4">
+                <AdminImageUploadField label={t('form.coverLabel')} value={form.image_url} onChange={(url) => setForm((p) => ({ ...p, image_url: url }))} disabled={isLoading} />
+                <div className="space-y-2"><Label>{t('form.imageAltLabel')}</Label><Input value={form.alt} onChange={(e) => setForm((p) => ({ ...p, alt: e.target.value }))} disabled={isLoading} /></div>
+                <div className="space-y-2"><Label>{t('form.metaTitleLabel')}</Label><Input value={form.meta_title} onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))} disabled={isLoading} /><p className="text-xs text-muted-foreground">{form.meta_title.length}/60</p></div>
+                <div className="space-y-2"><Label>{t('form.metaDescriptionLabel')}</Label><Textarea value={form.meta_description} onChange={(e) => setForm((p) => ({ ...p, meta_description: e.target.value }))} disabled={isLoading} rows={5} /><p className="text-xs text-muted-foreground">{form.meta_description.length}/160</p></div>
               </div>
+              <ProductSeoPanel input={form} gsc={item?.gsc} refreshing={isRefreshingGsc} onRefresh={isNew ? undefined : onRefreshGsc} />
+            </TabsContent>
 
-              <div className="space-y-2">
-                <Label>{t('form.brandLabel')}</Label>
-                <Select
-                  value={form.brand_id || 'none'}
-                  onValueChange={(v) => setForm((p) => ({ ...p, brand_id: v === 'none' ? '' : v }))}
-                  disabled={isLoading || !form.category_id}
-                >
-                  <SelectTrigger><SelectValue placeholder={t('form.brandPlaceholder')} /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">—</SelectItem>
-                    {brands.map((brand: ListingBrandView) => (
-                      <SelectItem key={brand.id} value={String(brand.id)}>{brand.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            <TabsContent value="publish" className="grid gap-4 lg:grid-cols-2">
+              <div className="space-y-4 rounded-xl border bg-card p-4">
+                <h3 className="text-sm font-semibold">Yayın durumu</h3>
+                {[
+                  ['is_active', t('list.columns.active')], ['featured', t('list.columns.featured')], ['is_negotiable', t('form.negotiableLabel')],
+                ].map(([key, label]) => <div key={key} className="flex items-center gap-2"><Switch checked={Boolean(form[key as 'is_active' | 'featured' | 'is_negotiable'])} onCheckedChange={(value) => setForm((p) => ({ ...p, [key]: value }))} disabled={isLoading} /><Label>{label}</Label></div>)}
+                <div className="space-y-2"><Label>{t('form.displayOrderLabel')}</Label><Input type="number" value={form.display_order} onChange={(e) => setForm((p) => ({ ...p, display_order: e.target.value }))} disabled={isLoading} /></div>
+                <div className="space-y-2"><Label>{t('form.listingNoLabel')}</Label><Input value={form.listing_no} onChange={(e) => setForm((p) => ({ ...p, listing_no: e.target.value }))} disabled={isLoading} /></div>
               </div>
-
-              <AdminImageUploadField
-                label={t('form.coverLabel')}
-                value={form.image_url}
-                onChange={(url) => setForm((p) => ({ ...p, image_url: url }))}
-                disabled={isLoading}
-              />
-
-              <div className="space-y-2">
-                <Label>{t('form.imageAltLabel')}</Label>
-                <Input value={form.alt} onChange={(e) => setForm((p) => ({ ...p, alt: e.target.value }))} disabled={isLoading} />
+              <div className="space-y-4 rounded-xl border bg-card p-4">
+                <h3 className="text-sm font-semibold">Medya ve görünüm özellikleri</h3>
+                {[
+                  ['has_video', t('form.hasVideoLabel')], ['has_clip', t('form.hasClipLabel')], ['has_virtual_tour', t('form.hasVirtualTourLabel')], ['has_map', t('form.hasMapLabel')],
+                ].map(([key, label]) => <div key={key} className="flex items-center gap-2"><Switch checked={Boolean(form[key as 'has_video' | 'has_clip' | 'has_virtual_tour' | 'has_map'])} onCheckedChange={(value) => setForm((p) => ({ ...p, [key]: value }))} disabled={isLoading} /><Label>{label}</Label></div>)}
               </div>
-
-              <div className="space-y-2">
-                <Label>{t('form.metaTitleLabel')}</Label>
-                <Input value={form.meta_title} onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))} disabled={isLoading} />
-              </div>
-              <div className="space-y-2">
-                <Label>{t('form.metaDescriptionLabel')}</Label>
-                <Textarea value={form.meta_description} onChange={(e) => setForm((p) => ({ ...p, meta_description: e.target.value }))} disabled={isLoading} rows={3} />
-              </div>
-
-              <div className="space-y-3 rounded-md border p-3">
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.is_active} onCheckedChange={(v) => setForm((p) => ({ ...p, is_active: v }))} disabled={isLoading} />
-                  <Label>{t('list.columns.active')}</Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.featured} onCheckedChange={(v) => setForm((p) => ({ ...p, featured: v }))} disabled={isLoading} />
-                  <Label>{t('list.columns.featured')}</Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.is_negotiable} onCheckedChange={(v) => setForm((p) => ({ ...p, is_negotiable: v }))} disabled={isLoading} />
-                  <Label>{t('form.negotiableLabel')}</Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.has_video} onCheckedChange={(v) => setForm((p) => ({ ...p, has_video: v }))} disabled={isLoading} />
-                  <Label>{t('form.hasVideoLabel')}</Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.has_clip} onCheckedChange={(v) => setForm((p) => ({ ...p, has_clip: v }))} disabled={isLoading} />
-                  <Label>{t('form.hasClipLabel')}</Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.has_virtual_tour} onCheckedChange={(v) => setForm((p) => ({ ...p, has_virtual_tour: v }))} disabled={isLoading} />
-                  <Label>{t('form.hasVirtualTourLabel')}</Label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Switch checked={form.has_map} onCheckedChange={(v) => setForm((p) => ({ ...p, has_map: v }))} disabled={isLoading} />
-                  <Label>{t('form.hasMapLabel')}</Label>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>{t('form.displayOrderLabel')}</Label>
-                <Input type="number" value={form.display_order} onChange={(e) => setForm((p) => ({ ...p, display_order: e.target.value }))} disabled={isLoading} />
-              </div>
-
-              <div className="space-y-2">
-                <Label>{t('form.listingNoLabel')}</Label>
-                <Input value={form.listing_no} onChange={(e) => setForm((p) => ({ ...p, listing_no: e.target.value }))} disabled={isLoading} />
-              </div>
-            </div>
-          </div>
+            </TabsContent>
+          </Tabs>
 
           <div className="flex justify-end gap-3 pt-4 border-t">
             <Button type="button" variant="outline" onClick={onBack} disabled={isLoading}>

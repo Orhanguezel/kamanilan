@@ -5,6 +5,16 @@
 
 export type ProductItemType = 'property';
 
+export type ProductGscStatus = {
+  url: string;
+  category: 'indexed' | 'not_indexed' | 'issue' | 'not_checked';
+  label: string;
+  verdict: string | null;
+  coverage_state: string | null;
+  last_crawl: string | null;
+  checked_at: string | null;
+};
+
 export type PropertyVariantValue = {
   variant_id: string;
   value: string;
@@ -69,6 +79,7 @@ export interface AdminProductDto {
 
   created_at: string;
   updated_at: string;
+  gsc?: ProductGscStatus | null;
 }
 
 export interface AdminProductListParams {
