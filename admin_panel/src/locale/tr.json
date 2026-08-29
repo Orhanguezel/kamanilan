@@ -820,7 +820,7 @@
         "users": "Kullanıcılar",
         "reviews": "Yorumlar",
         "newsletter": "Bülten",
-        "menu_items": "Menü",
+        "menu_items": "Üst Menü",
         "sliders": "Slider",
         "footer_sections": "Footer",
         "custom_pages": "Özel Sayfalar",
@@ -867,7 +867,8 @@
         "news_sources": "Haber Kaynakları",
         "imports": "Toplu Import",
         "xml_feeds": "XML Feed",
-        "photo_queue": "Foto Kuyruğu"
+        "photo_queue": "Foto Kuyruğu",
+        "home_layout": "Ana Sayfa Düzeni"
       },
       "stats": {
         "deliveredOrders": "Yayınlanan İlan",
@@ -1319,6 +1320,8 @@
         },
         "actions": {
           "refresh": "Yenile",
+          "refreshIndex": "Google durumlarını yenile",
+          "refreshingIndex": "Google denetleniyor...",
           "create": "Yeni Haber"
         }
       },
@@ -1336,6 +1339,16 @@
           "draft": "Taslak",
           "featured": "Öne Çıkan",
           "hasVideo": "Video"
+        },
+        "seo": {
+          "score": "SEO {{score}}",
+          "ready": "Hazır",
+          "blocked": "Eksik",
+          "gatePassed": "SEO sert kapısı geçti",
+          "gateRemaining": "SEO sert kapısı kaldı"
+        },
+        "index": {
+          "checkedAt": "Son denetim"
         },
         "columns": {
           "title": "Başlık",
@@ -1427,7 +1440,10 @@
         "unpublished": "Yayından kaldırıldı.",
         "publishError": "Yayın durumu güncellenemedi.",
         "orderSaved": "Sıralama kaydedildi.",
-        "orderSaveError": "Sıralama kaydedilemedi."
+        "orderSaveError": "Sıralama kaydedilemedi.",
+        "indexRefreshed": "Google denetimi tamamlandı: {{checked}} başarılı, {{failed}} başarısız.",
+        "indexConnectionMissing": "Google Search Console bağlantısı eksik. OAuth refresh token ve site yetkisini yapılandırın.",
+        "indexRefreshError": "Google indeks durumları yenilenemedi."
       },
       "errors": {
         "fetchFailed": "Haberler yüklenemedi.",

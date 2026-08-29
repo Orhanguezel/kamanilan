@@ -13,6 +13,7 @@ export type AdminNavKey =
   | 'site_settings'
   | 'integration_settings'
   | 'theme_management'
+  | 'home_layout'
   | 'custom_pages'
   | 'categories'
   | 'subcategories'

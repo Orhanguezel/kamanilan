@@ -1,569 +1,263 @@
 'use client';
 
 // =============================================================
-// FILE: src/app/(main)/admin/(admin)/footer-sections/_components/admin-footer-sections-client.tsx
-// FINAL — Admin Footer Sections List (App Router + shadcn)
-// ✅ Refetch error fixed
+// FILE: admin/(admin)/footer-sections/_components/admin-footer-sections-client.tsx
+// Footer yönetimi — woody navigation "Footer Düzeni" tabından uyarlandı.
+// Footer bölümleri (sütunlar) + her bölüme bağlı linkler. Üst menü ayrı
+// sayfada: /admin/menuitem.
 // =============================================================
 
 import * as React from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Plus, RefreshCcw, Search, Trash2, Pencil, Loader2 } from 'lucide-react';
-
-import { useAdminLocales } from '@/app/(main)/admin/_components/common/useAdminLocales';
-import { useAdminT } from '@/app/(main)/admin/_components/common/useAdminT';
-import { FALLBACK_LOCALE } from '@/i18n/config';
-import { localeShortClientOr } from '@/i18n/localeShortClient';
-
-import { cn } from '@/lib/utils';
+import { Plus, Pencil, Trash2, ChevronRight, PanelBottom } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
-import {
-  AdminLocaleSelect,
-  type AdminLocaleOption,
-} from '@/app/(main)/admin/_components/common/AdminLocaleSelect';
-
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-
-import type { FooterSectionDto, FooterSectionListQueryParams } from '@/integrations/shared';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   useListFooterSectionsAdminQuery,
-  useUpdateFooterSectionAdminMutation,
   useDeleteFooterSectionAdminMutation,
+  useListMenuItemsAdminQuery,
+  useDeleteMenuItemAdminMutation,
 } from '@/integrations/hooks';
-
-type ActiveFilter = 'all' | 'active' | 'inactive';
-
-type Filters = {
-  search: string;
-  activeFilter: ActiveFilter;
-  locale: string;
-};
-
-function fmtDate(val: string | null | undefined, localeStr: string) {
-  if (!val) return '-';
-  try {
-    const d = new Date(val);
-    if (Number.isNaN(d.getTime())) return String(val);
-    return d.toLocaleString(localeStr, {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return String(val);
-  }
-}
-
-function truncate(text: string | null | undefined, max = 40) {
-  const t = text || '';
-  if (t.length <= max) return t || '-';
-  return t.slice(0, max - 1) + '…';
-}
-
-function getErrMsg(e: unknown, defaultMsg: string = 'Operation failed'): string {
-  const anyErr = e as any;
-  return anyErr?.data?.error?.message || anyErr?.data?.message || anyErr?.message || defaultMsg;
-}
+import type { AdminMenuItemDto, FooterSectionDto } from '@/integrations/shared';
+import {
+  FooterSectionDialog,
+  MenuItemDialog,
+} from '@/app/(main)/admin/_components/common/navigation-dialogs';
 
 export default function AdminFooterSectionsClient() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const t = useAdminT();
+  const locale = 'tr';
+  const [editingSection, setEditingSection] = React.useState<FooterSectionDto | null>(null);
+  const [sectionOpen, setSectionOpen] = React.useState(false);
+  const [editingItem, setEditingItem] = React.useState<AdminMenuItemDto | null>(null);
+  const [defaultSection, setDefaultSection] = React.useState<string | undefined>();
+  const [itemOpen, setItemOpen] = React.useState(false);
 
-  // Locale management
-  const {
-    localeOptions,
-    defaultLocaleFromDb,
-    coerceLocale,
-    loading: localesLoading,
-  } = useAdminLocales();
+  const { data: secResult, isLoading: secLoading } = useListFooterSectionsAdminQuery({
+    locale,
+    limit: 100,
+  });
+  const sections = (secResult?.items ?? []) as FooterSectionDto[];
 
-  const safeLocaleOptions: AdminLocaleOption[] = React.useMemo(() => {
-    if (!Array.isArray(localeOptions)) return [];
-    return localeOptions.map((opt) => ({
-      value: opt.value || '',
-      label: opt.label || opt.value || '',
-    }));
-  }, [localeOptions]);
+  const { data: itemResult } = useListMenuItemsAdminQuery({
+    location: 'footer',
+    locale,
+    limit: 500,
+  });
+  const items = (itemResult?.items ?? []) as AdminMenuItemDto[];
 
-  const [filters, setFilters] = React.useState<Filters>(() => ({
-    search: '',
-    activeFilter: 'all',
-    locale: '',
-  }));
-
-  const [deleteDialogOpen, setDeleteDialogOpen] = React.useState(false);
-  const [itemToDelete, setItemToDelete] = React.useState<FooterSectionDto | null>(null);
-
-  // Set initial locale once when locales are loaded
-  React.useEffect(() => {
-    if (!filters.locale && defaultLocaleFromDb) {
-      const urlLocale = searchParams.get('locale') || '';
-        const initialLocale =
-        urlLocale ||
-        defaultLocaleFromDb ||
-        localeShortClientOr(typeof window !== 'undefined' ? navigator.language : FALLBACK_LOCALE) ||
-        FALLBACK_LOCALE;
-
-      setFilters((prev) => ({ ...prev, locale: initialLocale }));
+  const itemsBySection = React.useMemo(() => {
+    const m = new Map<string, AdminMenuItemDto[]>();
+    for (const it of items) {
+      const sid = it.section_id || '__none__';
+      const arr = m.get(sid) ?? [];
+      arr.push(it);
+      m.set(sid, arr);
     }
-  }, [defaultLocaleFromDb, searchParams, filters.locale]);
+    for (const [, arr] of m) arr.sort((a, b) => a.display_order - b.display_order);
+    return m;
+  }, [items]);
 
-  // Update URL when locale changes (with guard to prevent loop)
-  React.useEffect(() => {
-    if (!filters.locale) return;
+  const [delSection] = useDeleteFooterSectionAdminMutation();
+  const [delItem] = useDeleteMenuItemAdminMutation();
 
-    const currentUrlLocale = searchParams.get('locale') || '';
-    if (currentUrlLocale === filters.locale) return;
-
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('locale', filters.locale);
-    router.replace(`?${params.toString()}`, { scroll: false });
-  }, [filters.locale, router, searchParams]);
-
-  // Build query params
-  const queryParams = React.useMemo((): FooterSectionListQueryParams => {
-    const apiLocale = filters.locale || defaultLocaleFromDb || FALLBACK_LOCALE;
-
-    return {
-      q: filters.search || undefined,
-      is_active:
-        filters.activeFilter === 'active'
-          ? true
-          : filters.activeFilter === 'inactive'
-            ? false
-            : undefined,
-      locale: apiLocale,
-      sort: 'display_order',
-      orderDir: 'asc',
-    };
-  }, [filters, defaultLocaleFromDb]);
-
-  const {
-    data: result,
-    isLoading,
-    isFetching,
-    refetch,
-  } = useListFooterSectionsAdminQuery(queryParams);
-
-  const [updateSection] = useUpdateFooterSectionAdminMutation();
-  const [deleteSection] = useDeleteFooterSectionAdminMutation();
-
-  const items = result?.items || [];
-  const total = result?.total || 0;
-
-  const handleSearch = (value: string) => {
-    setFilters((prev) => ({ ...prev, search: value }));
-  };
-
-  const handleActiveFilterChange = (value: string) => {
-    setFilters((prev) => ({ ...prev, activeFilter: value as ActiveFilter }));
-  };
-
-  const handleLocaleChange = (locale: string) => {
-    const coerced = coerceLocale(locale, defaultLocaleFromDb);
-    setFilters((prev) => ({ ...prev, locale: coerced }));
-  };
-
-  const handleToggleActive = async (item: FooterSectionDto) => {
+  const handleDeleteSection = async (s: FooterSectionDto) => {
+    if (!confirm(`"${s.title}" bölümü silinsin mi? Bölüme bağlı linkler bölümsüz olur.`)) return;
     try {
-      await updateSection({
-        id: item.id,
-        data: { is_active: !item.is_active },
-      }).unwrap();
-      toast.success(
-        item.is_active
-          ? t('footerSections.list.statusPassive')
-          : t('footerSections.list.statusActive'),
-      );
-    } catch (err) {
-      toast.error(getErrMsg(err, 'Status update failed'));
+      await delSection(s.id).unwrap();
+      toast.success('Bölüm silindi');
+    } catch (err: unknown) {
+      toast.error(errMsg(err));
     }
   };
 
-  const handleEdit = (item: FooterSectionDto) => {
-    router.push(`/admin/footer-sections/${item.id}`);
-  };
-
-  const handleDeleteClick = (item: FooterSectionDto) => {
-    setItemToDelete(item);
-    setDeleteDialogOpen(true);
-  };
-
-  const handleDeleteConfirm = async () => {
-    if (!itemToDelete) return;
-
+  const handleDeleteItem = async (it: AdminMenuItemDto) => {
+    if (!confirm(`"${it.title}" silinsin mi?`)) return;
     try {
-      await deleteSection(itemToDelete.id).unwrap();
-      toast.success(t('footerSections.list.deleted'));
-      setDeleteDialogOpen(false);
-      setItemToDelete(null);
-    } catch (err) {
-      toast.error(t('footerSections.list.deleteError'));
+      await delItem({ id: it.id }).unwrap();
+      toast.success('Silindi');
+    } catch (err: unknown) {
+      toast.error(errMsg(err));
     }
   };
 
-  const busy = isLoading;
+  const noneLinks = itemsBySection.get('__none__') ?? [];
 
   return (
-    <>
-      <div className="space-y-6">
-        {/* Header */}
-        <Card>
-          <CardHeader>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="space-y-1.5">
-                <CardTitle>{t('footerSections.header.title')}</CardTitle>
-                <CardDescription>{t('footerSections.header.description')}</CardDescription>
-              </div>
-              <Button
-                onClick={() => router.push('/admin/footer-sections/new')}
-                disabled={busy}
-                className="gap-2"
-              >
-                <Plus className="size-4" />
-                {t('footerSections.header.create')}
-              </Button>
-            </div>
-          </CardHeader>
-
-          <CardContent className="space-y-4">
-            {/* Filters */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {/* Search */}
-              <div className="space-y-2">
-                <Label htmlFor="search" className="text-sm">
-                  {t('footerSections.header.searchLabel')}
-                </Label>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="search"
-                    placeholder={t('footerSections.header.searchPlaceholder')}
-                    value={filters.search}
-                    onChange={(e) => handleSearch(e.target.value)}
-                    disabled={busy}
-                    className="pl-9"
-                  />
-                </div>
-              </div>
-
-              {/* Active Filter */}
-              <div className="space-y-2">
-                <Label htmlFor="activeFilter" className="text-sm">
-                  {t('footerSections.header.activeLabel')}
-                </Label>
-                <Select
-                  value={filters.activeFilter}
-                  onValueChange={handleActiveFilterChange}
-                  disabled={busy}
-                >
-                  <SelectTrigger id="activeFilter">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">
-                      {t('footerSections.header.activeOptions.all')}
-                    </SelectItem>
-                    <SelectItem value="active">
-                      {t('footerSections.header.activeOptions.active')}
-                    </SelectItem>
-                    <SelectItem value="inactive">
-                      {t('footerSections.header.activeOptions.inactive')}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Locale */}
-              <div className="sm:col-span-2 lg:col-span-1">
-                <AdminLocaleSelect
-                  value={filters.locale || defaultLocaleFromDb || ''}
-                  onChange={handleLocaleChange}
-                  options={safeLocaleOptions}
-                  loading={localesLoading}
-                  disabled={busy}
-                />
-              </div>
-
-              {/* Refresh */}
-              <div className="flex items-end sm:col-span-2 lg:col-span-1">
-                <Button
-                  variant="outline"
-                  onClick={() => refetch()}
-                  disabled={busy}
-                  className="w-full gap-2 sm:w-auto"
-                >
-                  <RefreshCcw className={cn('size-4', isFetching && 'animate-spin')} />
-                  {t('common.refresh', undefined, 'Refresh')}
-                </Button>
-              </div>
-            </div>
-
-            {/* Info */}
-            <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-              <span>
-                {t('slider.header.total', undefined, 'Found:')} <strong>{total}</strong>
-              </span>
-              {isFetching && (
-                <div className="flex items-center gap-2">
-                  <Loader2 className="size-4 animate-spin" />
-                  <span>{t('footerSections.header.loading')}</span>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Table (Desktop) */}
-        <Card className="hidden xl:block">
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-16">#</TableHead>
-                  <TableHead>{t('footerSections.list.title')}</TableHead>
-                  <TableHead>{t('footerSections.list.slug')}</TableHead>
-                  <TableHead className="w-24 text-center">
-                    {t('footerSections.list.active')}
-                  </TableHead>
-                  <TableHead className="w-32">Locale</TableHead>
-                  <TableHead className="w-44">{t('footerSections.list.createdAt')}</TableHead>
-                  <TableHead className="w-40 text-right">
-                    {t('footerSections.list.actions')}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <Loader2 className="size-5 animate-spin" />
-                        <span>{t('footerSections.header.loading')}</span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : items.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-24 text-center">
-                      {t('footerSections.list.empty')}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  items.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium text-muted-foreground">
-                        {item.display_order}
-                      </TableCell>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <div className="font-medium">{item.title || '-'}</div>
-                          {item.description && (
-                            <div className="text-xs text-muted-foreground">
-                              {truncate(item.description, 60)}
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <code className="rounded bg-muted px-2 py-1 text-xs">
-                          {item.slug || '-'}
-                        </code>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Switch
-                          checked={item.is_active}
-                          onCheckedChange={() => handleToggleActive(item)}
-                          disabled={busy}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        {item.locale ? (
-                          <Badge variant="outline">{item.locale}</Badge>
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        <div>{fmtDate(item.created_at, filters.locale)}</div>
-                        <div className="text-[10px]">
-                          Upd: {fmtDate(item.updated_at, filters.locale)}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleEdit(item)}
-                            disabled={busy}
-                            className="gap-2"
-                          >
-                            <Pencil className="size-3.5" />
-                            {t('footerSections.header.edit')}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleDeleteClick(item)}
-                            disabled={busy}
-                            className="gap-2"
-                          >
-                            <Trash2 className="size-3.5" />
-                            {t('footerSections.header.delete')}
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-
-        {/* Cards (Mobile) */}
-        <div className="space-y-4 xl:hidden">
-          {isLoading ? (
-            <Card>
-              <CardContent className="flex items-center justify-center py-12">
-                <div className="flex items-center gap-2">
-                  <Loader2 className="size-5 animate-spin" />
-                  <span>{t('footerSections.header.loading')}</span>
-                </div>
-              </CardContent>
-            </Card>
-          ) : items.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center text-muted-foreground">
-                {t('footerSections.list.empty')}
-              </CardContent>
-            </Card>
-          ) : (
-            items.map((item) => (
-              <Card key={item.id}>
-                <CardContent className="space-y-4 pt-6">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary">#{item.display_order}</Badge>
-                        {item.locale && <Badge variant="outline">{item.locale}</Badge>}
-                      </div>
-                      <h3 className="font-semibold">{item.title || '-'}</h3>
-                      {item.description && (
-                        <p className="text-sm text-muted-foreground">
-                          {truncate(item.description, 80)}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Label className="text-sm">{t('footerSections.list.active')}</Label>
-                      <Switch
-                        checked={item.is_active}
-                        onCheckedChange={() => handleToggleActive(item)}
-                        disabled={busy}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">
-                      {t('footerSections.list.slug')}
-                    </Label>
-                    <code className="block rounded bg-muted px-2 py-1 text-xs">
-                      {item.slug || '-'}
-                    </code>
-                  </div>
-
-                  <div className="space-y-1 text-xs text-muted-foreground">
-                    <div>Create: {fmtDate(item.created_at, filters.locale)}</div>
-                    <div>Update: {fmtDate(item.updated_at, filters.locale)}</div>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleEdit(item)}
-                      disabled={busy}
-                      className="flex-1 gap-2"
-                    >
-                      <Pencil className="size-3.5" />
-                      {t('footerSections.header.edit')}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDeleteClick(item)}
-                      disabled={busy}
-                      className="flex-1 gap-2"
-                    >
-                      <Trash2 className="size-3.5" />
-                      {t('footerSections.header.delete')}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))
-          )}
+    <div className="space-y-6">
+      {/* Başlık */}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2 text-primary">
+          <PanelBottom className="size-4" />
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em]">Navigasyon</span>
         </div>
+        <h1 className="text-2xl font-semibold">Footer Yönetimi</h1>
+        <p className="text-sm text-muted-foreground">
+          Footer sütunlarını (bölüm) ve her sütundaki linkleri yönet. Üst menü ayrı sayfada:{' '}
+          <span className="font-medium">/admin/menuitem</span>.
+        </p>
       </div>
 
-      {/* Delete Dialog */}
-      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('footerSections.list.deleteConfirmTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('footerSections.list.deleteConfirmDesc')}
-              <br />
-              <strong>{itemToDelete?.title || '-'}</strong>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('footerSections.list.cancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteConfirm}>
-              {t('footerSections.list.confirm')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+      {/* Araç çubuğu */}
+      <div className="flex items-center gap-3">
+        <Button
+          onClick={() => {
+            setEditingSection(null);
+            setSectionOpen(true);
+          }}
+        >
+          <Plus className="mr-2 size-4" />
+          Yeni Bölüm
+        </Button>
+      </div>
+
+      {/* Liste */}
+      {secLoading ? (
+        <div className="py-16 text-center text-sm text-muted-foreground">Yükleniyor…</div>
+      ) : sections.length === 0 ? (
+        <div className="py-16 text-center text-sm text-muted-foreground">
+          Henüz footer bölümü yok. Üstten "Yeni Bölüm" ile başla.
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {sections.map((sec) => {
+            const links = itemsBySection.get(sec.id) ?? [];
+            return (
+              <Card key={sec.id}>
+                <CardHeader className="flex flex-row items-center gap-3 pb-3">
+                  <span className="w-8 font-mono text-xs text-muted-foreground">#{sec.display_order}</span>
+                  <div className="flex-1">
+                    <CardTitle className="text-base">
+                      {sec.title || <em className="text-muted-foreground">başlıksız</em>}
+                      {!sec.is_active && (
+                        <span className="ml-2 rounded border bg-muted px-2 py-0.5 text-[10px] uppercase text-muted-foreground">
+                          pasif
+                        </span>
+                      )}
+                    </CardTitle>
+                    <p className="text-xs text-muted-foreground">slug: {sec.slug}</p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Link ekle"
+                    onClick={() => {
+                      setEditingItem(null);
+                      setDefaultSection(sec.id);
+                      setItemOpen(true);
+                    }}
+                  >
+                    <Plus className="size-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Bölümü düzenle"
+                    onClick={() => {
+                      setEditingSection(sec);
+                      setSectionOpen(true);
+                    }}
+                  >
+                    <Pencil className="size-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" title="Bölümü sil" onClick={() => handleDeleteSection(sec)}>
+                    <Trash2 className="size-4 text-destructive" />
+                  </Button>
+                </CardHeader>
+                {links.length > 0 && (
+                  <CardContent className="pt-0">
+                    <div className="space-y-1.5 border-l-2 pl-4">
+                      {links.map((link) => (
+                        <div key={link.id} className="flex items-center gap-2 text-sm">
+                          <ChevronRight className="size-3 text-muted-foreground" />
+                          <span className="w-6 font-mono text-[10px] text-muted-foreground">#{link.display_order}</span>
+                          <span className="flex-1">
+                            {link.title}
+                            {!link.is_active && (
+                              <span className="ml-2 rounded border bg-muted px-1.5 py-0.5 text-[10px] uppercase text-muted-foreground">
+                                pasif
+                              </span>
+                            )}
+                          </span>
+                          <span className="text-xs text-muted-foreground">{link.url}</span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setEditingItem(link);
+                              setItemOpen(true);
+                            }}
+                          >
+                            <Pencil className="size-3" />
+                          </Button>
+                          <Button variant="ghost" size="icon" onClick={() => handleDeleteItem(link)}>
+                            <Trash2 className="size-3 text-destructive" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                )}
+              </Card>
+            );
+          })}
+
+          {noneLinks.length > 0 && (
+            <Card className="border-dashed">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm text-muted-foreground">
+                  Bölümsüz Linkler ({noneLinks.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="space-y-1.5">
+                  {noneLinks.map((link) => (
+                    <div key={link.id} className="flex items-center gap-2 text-sm">
+                      <span className="flex-1">{link.title}</span>
+                      <span className="text-xs text-muted-foreground">{link.url}</span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          setEditingItem(link);
+                          setItemOpen(true);
+                        }}
+                      >
+                        <Pencil className="size-3" />
+                      </Button>
+                      <Button variant="ghost" size="icon" onClick={() => handleDeleteItem(link)}>
+                        <Trash2 className="size-3 text-destructive" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+
+      <FooterSectionDialog
+        open={sectionOpen}
+        onOpenChange={setSectionOpen}
+        editing={editingSection}
+        locale={locale}
+      />
+      <MenuItemDialog
+        open={itemOpen}
+        onOpenChange={setItemOpen}
+        editing={editingItem}
+        defaultLocation="footer"
+        defaultSectionId={defaultSection}
+        locale={locale}
+        parents={[]}
+        sections={sections}
+      />
+    </div>
   );
+}
+
+function errMsg(err: unknown): string {
+  const e = err as { data?: { error?: { message?: string } } } | undefined;
+  return e?.data?.error?.message || 'İşlem başarısız';
 }

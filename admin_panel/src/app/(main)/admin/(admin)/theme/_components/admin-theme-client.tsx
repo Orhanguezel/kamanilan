@@ -937,7 +937,10 @@ function GridPreview({ sections, allSections }: GridPreviewProps) {
 
 /* ──────────────────────────────── Main Component ── */
 
-export default function AdminThemeClient() {
+export default function AdminThemeClient({ mode = "theme" }: { mode?: "theme" | "home" } = {}) {
+  // mode="home": yalnizca "Ana Sayfa" (layout) sekmesi — /admin/home-layout ayri linki.
+  // mode="theme": layout haric tum sekmeler (renk/tema/sayfalar/haberler).
+  const isHome = mode === "home";
   const t = useAdminT("admin.themeManagement");
   const q = useGetThemeAdminQuery();
   const [updateTheme, updateState] = useUpdateThemeAdminMutation();
@@ -1269,22 +1272,22 @@ export default function AdminThemeClient() {
         </div>
       </div>
 
-      <Tabs defaultValue="general" className="space-y-4">
+      <Tabs defaultValue={isHome ? "layout" : "general"} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="general">{t("tabs.general")}</TabsTrigger>
-          <TabsTrigger value="colors">{t("tabs.colors")}</TabsTrigger>
-          <TabsTrigger value="pages">{t("tabs.pages")}</TabsTrigger>
-          <TabsTrigger value="haberler">
-            Haberler
-          </TabsTrigger>
-          <TabsTrigger value="layout">
-            Ana Sayfa
-            {enabledLayoutBlocks.length > 0 && (
-              <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                {enabledLayoutBlocks.length}
-              </span>
-            )}
-          </TabsTrigger>
+          {!isHome && <TabsTrigger value="general">{t("tabs.general")}</TabsTrigger>}
+          {!isHome && <TabsTrigger value="colors">{t("tabs.colors")}</TabsTrigger>}
+          {!isHome && <TabsTrigger value="pages">{t("tabs.pages")}</TabsTrigger>}
+          {!isHome && <TabsTrigger value="haberler">Haberler</TabsTrigger>}
+          {isHome && (
+            <TabsTrigger value="layout">
+              Ana Sayfa Blokları
+              {enabledLayoutBlocks.length > 0 && (
+                <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                  {enabledLayoutBlocks.length}
+                </span>
+              )}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* ── General ── */}
