@@ -287,6 +287,15 @@
       son kontrol zamanı ve Search Console bağlantısını göster
 - [x] Kabul: backend build, admin production build ve ilan SEO birim testleri yeşil
 
+## WP-15 — İlan çoklu görsel yönetimi
+
+- [x] İlan detayındaki Medya & SEO sekmesini mevcut `property_assets` kayıtlarıyla bağla
+- [x] Bilgisayardan toplu yükleme ve medya kütüphanesinden çoklu seçim desteği ekle
+- [x] Görsel başına alt metin, kapak seçimi, silme ve yukarı-aşağı sıralama sun
+- [x] Tek kapak, tekrarsız kayıt ve kesintisiz `display_order` için deterministik normalizasyon uygula
+- [x] Eski `image_url`, `image_asset_id` ve `alt` kapak alanlarını galeriyle uyumlu tut
+- [x] Kabul: normalizasyon testleri, backend/admin build ve ilan liste/detay tarayıcı smoke yeşil
+
 ---
 
 ## Sıralama ve bağımlılık

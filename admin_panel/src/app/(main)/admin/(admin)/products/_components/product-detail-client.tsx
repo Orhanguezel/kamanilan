@@ -21,7 +21,6 @@ import {
 } from '@/components/ui/select';
 
 import RichContentEditor from '@/app/(main)/admin/_components/common/RichContentEditor';
-import { AdminImageUploadField } from '@/app/(main)/admin/_components/common/AdminImageUploadField';
 import { useAdminT } from '@/app/(main)/admin/_components/common/useAdminT';
 
 import {
@@ -40,7 +39,9 @@ import { useGetUserAdminQuery } from '@/integrations/endpoints/admin/users/auth_
 import type { ListingBrandView } from '@/integrations/shared/brand';
 import type { ListingTagView } from '@/integrations/shared/listing_tag';
 import type { VariantView } from '@/integrations/shared/variants_admin.types';
-import type { AdminProductCreatePayload } from '@/integrations/shared/product_admin.types';
+import { normalizeProductAssets } from '@/integrations/shared/product-assets';
+import type { AdminProductCreatePayload, PropertyAssetInput } from '@/integrations/shared/product_admin.types';
+import ProductImagesField from './product-images-field';
 import ProductSeoPanel from './product-seo-panel';
 
 interface Props {
@@ -75,6 +76,7 @@ type FormState = {
   image_url: string;
   image_asset_id: string;
   alt: string;
+  assets: PropertyAssetInput[];
   has_video: boolean;
   has_clip: boolean;
   has_virtual_tour: boolean;
@@ -110,6 +112,7 @@ const INITIAL_FORM: FormState = {
   image_url: '',
   image_asset_id: '',
   alt: '',
+  assets: [],
   has_video: false,
   has_clip: false,
   has_virtual_tour: false,
@@ -196,6 +199,14 @@ export default function ProductDetailClient({ id }: Props) {
       if (row?.variant_id) vvObj[String(row.variant_id)] = String(row.value ?? '');
     }
 
+    const assets = normalizeProductAssets(
+      Array.isArray(item.assets) && item.assets.length
+        ? item.assets
+        : item.image_url || item.image_asset_id
+          ? [{ url: item.image_url || null, asset_id: item.image_asset_id || null, alt: item.alt || null, is_cover: true }]
+          : [],
+    );
+
     setForm({
       title: item.title || '',
       slug: item.slug || '',
@@ -220,6 +231,7 @@ export default function ProductDetailClient({ id }: Props) {
       image_url: item.image_url || '',
       image_asset_id: item.image_asset_id || '',
       alt: item.alt || '',
+      assets,
       has_video: !!item.has_video,
       has_clip: !!item.has_clip,
       has_virtual_tour: !!item.has_virtual_tour,
@@ -287,6 +299,8 @@ export default function ProductDetailClient({ id }: Props) {
       }))
       .filter((x) => x.value.length > 0);
 
+    const assets = normalizeProductAssets(form.assets);
+    const cover = assets.find((asset) => asset.is_cover) ?? assets[0];
     const payload: AdminProductCreatePayload = {
       title: form.title.trim(),
       slug: form.slug.trim(),
@@ -308,9 +322,10 @@ export default function ProductDetailClient({ id }: Props) {
       badge_text: form.badge_text.trim() || null,
       description: form.description || null,
       excerpt: form.excerpt || null,
-      image_url: form.image_url || null,
-      image_asset_id: form.image_asset_id || null,
-      alt: form.alt || null,
+      image_url: cover?.url || null,
+      image_asset_id: cover?.asset_id || null,
+      alt: cover?.alt || null,
+      assets,
       has_video: form.has_video,
       has_clip: form.has_clip,
       has_virtual_tour: form.has_virtual_tour,
@@ -374,7 +389,7 @@ export default function ProductDetailClient({ id }: Props) {
               <TabsList className="h-11 min-w-max rounded-full bg-muted/70 p-1">
                 <TabsTrigger value="general" className="rounded-full px-4"><FileText />Genel</TabsTrigger>
                 <TabsTrigger value="content" className="rounded-full px-4"><FileText />İçerik</TabsTrigger>
-                <TabsTrigger value="media-seo" className="rounded-full px-4"><ImageIcon />Medya & SEO</TabsTrigger>
+                <TabsTrigger value="media-seo" className="rounded-full px-4"><ImageIcon />Medya & SEO ({form.assets.length})</TabsTrigger>
                 <TabsTrigger value="publish" className="rounded-full px-4"><Send />Yayın & Özellikler</TabsTrigger>
               </TabsList>
             </div>
@@ -440,8 +455,11 @@ export default function ProductDetailClient({ id }: Props) {
 
             <TabsContent value="media-seo" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
               <div className="space-y-5 rounded-xl border bg-card p-4">
-                <AdminImageUploadField label={t('form.coverLabel')} value={form.image_url} onChange={(url) => setForm((p) => ({ ...p, image_url: url }))} disabled={isLoading} />
-                <div className="space-y-2"><Label>{t('form.imageAltLabel')}</Label><Input value={form.alt} onChange={(e) => setForm((p) => ({ ...p, alt: e.target.value }))} disabled={isLoading} /></div>
+                <ProductImagesField propertyId={isNew ? undefined : id} assets={form.assets} onChange={(assets) => setForm((p) => {
+                  const normalized = normalizeProductAssets(assets);
+                  const cover = normalized.find((asset) => asset.is_cover) ?? normalized[0];
+                  return { ...p, assets: normalized, image_url: cover?.url || '', image_asset_id: cover?.asset_id || '', alt: cover?.alt || '' };
+                })} disabled={isLoading} />
                 <div className="space-y-2"><Label>{t('form.metaTitleLabel')}</Label><Input value={form.meta_title} onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))} disabled={isLoading} /><p className="text-xs text-muted-foreground">{form.meta_title.length}/60</p></div>
                 <div className="space-y-2"><Label>{t('form.metaDescriptionLabel')}</Label><Textarea value={form.meta_description} onChange={(e) => setForm((p) => ({ ...p, meta_description: e.target.value }))} disabled={isLoading} rows={5} /><p className="text-xs text-muted-foreground">{form.meta_description.length}/160</p></div>
               </div>

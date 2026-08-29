@@ -69,6 +69,7 @@ export interface AdminProductDto {
   image_url?: string | null;
   image_asset_id?: string | null;
   alt?: string | null;
+  assets?: PropertyAssetInput[];
 
   is_active: boolean | 0 | 1;
   featured: boolean | 0 | 1;
