@@ -296,6 +296,14 @@
 - [x] Eski `image_url`, `image_asset_id` ve `alt` kapak alanlarını galeriyle uyumlu tut
 - [x] Kabul: normalizasyon testleri, backend/admin build ve ilan liste/detay tarayıcı smoke yeşil
 
+## WP-16 — Sahte demo ilan temizliği
+
+- [x] Canlı veritabanında `concept-demo-2026` işaretli ilanları kesin kapsamla doğrula
+- [x] Yalnız `DEMO-2601`–`DEMO-2605` ilanlarını ve bağlı galeri satırlarını transaction ile sil
+- [x] Demo haber kayıtlarına ve gerçek ilanlara dokunma
+- [x] Demo ilanların fresh seed sonrasında geri gelmemesi için property seed bloğunu kaldır
+- [x] Kabul: canlıda demo marker ve `DEMO-%` ilan sayısı sıfır; gerçek ilan sayısı iki
+
 ---
 
 ## Sıralama ve bağımlılık
