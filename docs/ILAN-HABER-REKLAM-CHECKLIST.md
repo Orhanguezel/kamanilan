@@ -266,6 +266,16 @@
 - [x] Google OAuth eksikse yayın durumundan indeks sonucu uydurma, açık hata göster
 - [x] Kabul: backend build + admin typecheck/build + yerel tarayıcı smoke yeşil
 
+## WP-13 — Sitemap origin ve Google yeniden indeksleme kurtarması
+
+- [x] Coverage ve Search Performance Excel dışa aktarımlarını tarih, kapsam ve URL kırılımında denetle
+- [x] Canlı sitemap, news sitemap, robots, canonical, OpenGraph ve JSON-LD public origin değerlerini doğrula
+- [x] Production SEO çıktılarında localhost origin kullanımını ortak çözümleyiciyle engelle
+- [x] Backend URL Inspection hedefinde production localhost kullanımını engelle
+- [x] Haber yönetimine resmi Search Console URL Denetleme bağlantısı ekle
+- [x] Google durum yenileme düğmesini canlı yönetici oturumuyla çalıştır ve OAuth kapısını doğrula
+- [x] Kabul: frontend/backend/admin typecheck, test, production build ve sitemap smoke yeşil
+
 ---
 
 ## Sıralama ve bağımlılık

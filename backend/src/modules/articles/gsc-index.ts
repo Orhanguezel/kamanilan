@@ -31,7 +31,16 @@ const GOOGLE_SETTINGS = [
 ] as const;
 
 function publicOrigin(): string {
-  return (process.env.GSC_PUBLIC_ORIGIN || env.FRONTEND_URL || "https://www.kamanilan.com").replace(/\/+$/, "");
+  const configured = process.env.GSC_PUBLIC_ORIGIN || env.FRONTEND_URL || "https://www.kamanilan.com";
+  try {
+    const parsed = new URL(configured);
+    if (process.env.NODE_ENV === "production" && ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname)) {
+      return "https://www.kamanilan.com";
+    }
+    return parsed.origin;
+  } catch {
+    return "https://www.kamanilan.com";
+  }
 }
 
 export function articlePublicUrl(slug: string): string {

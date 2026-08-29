@@ -7,12 +7,12 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { buildNewsArticleJsonLd, buildBreadcrumbJsonLd } from "@/lib/json-ld";
 import { t } from "@/lib/t";
 import BannerSlot from "@/components/ads/BannerSlot";
+import { PUBLIC_SITE_URL as SITE_URL } from "@/lib/public-site-url";
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.kamanilan.com";
 const SITE_NAME = "Kamanilan";
 
 async function fetchArticle(slug: string): Promise<Article | null> {

@@ -1,6 +1,7 @@
+import { PUBLIC_SITE_URL as SITE_URL } from "@/lib/public-site-url";
+
 const rawApiUrl = process.env.NEXT_PUBLIC_REST_API_ENDPOINT || "https://www.kamanilan.com/api/v1";
 const API_URL = rawApiUrl.endsWith("/api") ? `${rawApiUrl}/v1` : rawApiUrl;
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.kamanilan.com";
 
 export async function GET() {
   const response = await fetch(`${API_URL}/articles/rss?limit=50&locale=tr`, { cache: "no-store" });

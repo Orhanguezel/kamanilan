@@ -16,6 +16,7 @@ import {
   normalizeGoogleAdsId,
   selectGoogleTagLoaderId,
 } from "@/lib/tracking-ids";
+import { PUBLIC_SITE_URL } from "@/lib/public-site-url";
 import "./globals.css";
 
 import { Manrope, Fraunces, JetBrains_Mono } from "next/font/google";
@@ -45,7 +46,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://kamanilan.com";
+const siteUrl = PUBLIC_SITE_URL;
 const rawApiBase =
   process.env.NEXT_PUBLIC_REST_API_ENDPOINT ?? "https://kamanilan.com/api";
 const apiBase = rawApiBase.endsWith("/api") ? `${rawApiBase}/v1` : rawApiBase;

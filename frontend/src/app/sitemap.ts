@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
 import { shouldIndexCategory } from "@/lib/sitemap-policy";
+import { PUBLIC_SITE_URL } from "@/lib/public-site-url";
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://www.kamanilan.com";
+const SITE_URL = PUBLIC_SITE_URL;
 
 let API_URL =
   process.env.NEXT_PUBLIC_REST_API_ENDPOINT ||

@@ -13,12 +13,12 @@ import {
 } from "@/lib/json-ld";
 import { ListingCard } from "@/components/listing/listing-card";
 import BannerSlot from "@/components/ads/BannerSlot";
+import { PUBLIC_SITE_URL as SITE_URL } from "@/lib/public-site-url";
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.kamanilan.com";
 const LANDING_LIMIT = 12;
 
 async function fetchCategory(slug: string): Promise<ListingCategory | null> {

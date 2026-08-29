@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 process.env.JWT_SECRET ||= "test-jwt-secret";
 process.env.COOKIE_SECRET ||= "test-cookie-secret";
 
-const { classifyArticleGsc } = await import("../src/modules/articles/gsc-index");
+const { articlePublicUrl, classifyArticleGsc } = await import("../src/modules/articles/gsc-index");
 
 describe("article GSC status classification", () => {
   it("marks PASS and submitted pages as indexed", () => {
@@ -25,5 +25,22 @@ describe("article GSC status classification", () => {
       category: "not_checked",
       label: "Google: Denetlenmedi",
     });
+  });
+
+  it("never asks Google to inspect a localhost URL in production", () => {
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousOrigin = process.env.GSC_PUBLIC_ORIGIN;
+    process.env.NODE_ENV = "production";
+    process.env.GSC_PUBLIC_ORIGIN = "http://localhost:3003";
+    try {
+      expect(articlePublicUrl("ornek-haber")).toBe(
+        "https://www.kamanilan.com/haberler/ornek-haber",
+      );
+    } finally {
+      if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previousNodeEnv;
+      if (previousOrigin === undefined) delete process.env.GSC_PUBLIC_ORIGIN;
+      else process.env.GSC_PUBLIC_ORIGIN = previousOrigin;
+    }
   });
 });

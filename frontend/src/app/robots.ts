@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PUBLIC_SITE_URL } from "@/lib/public-site-url";
 
 /**
  * robots.txt — Google SEO + AI crawler (GEO) erisim kurallari.
@@ -55,7 +56,7 @@ const AI_CRAWLERS = [
 ];
 
 export default function robots(): MetadataRoute.Robots {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.kamanilan.com";
+  const siteUrl = PUBLIC_SITE_URL;
 
   return {
     rules: [

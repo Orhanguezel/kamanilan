@@ -11,12 +11,11 @@ import {
   buildPropertyJsonLd,
   buildBreadcrumbJsonLd,
 } from "@/lib/json-ld";
+import { PUBLIC_SITE_URL as SITE_URL } from "@/lib/public-site-url";
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.kamanilan.com";
 
 async function fetchListing(slug: string): Promise<Listing | null> {
   try {

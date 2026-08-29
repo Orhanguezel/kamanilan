@@ -1,4 +1,4 @@
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.kamanilan.com";
+import { PUBLIC_SITE_URL as SITE_URL } from "@/lib/public-site-url";
 const rawApiUrl = process.env.NEXT_PUBLIC_REST_API_ENDPOINT || `${SITE_URL}/api/v1`;
 const API_URL = rawApiUrl.endsWith("/api") ? `${rawApiUrl}/v1` : rawApiUrl;
 

@@ -5,9 +5,11 @@
 // Google Rich Results + AI Overview citability icin.
 // =============================================================
 
+import { PUBLIC_SITE_URL } from "@/lib/public-site-url";
+
 export type JsonLdObject = Record<string, unknown>;
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.kamanilan.com";
+const SITE_URL = PUBLIC_SITE_URL;
 
 // -------------------------------------------------------------
 // Organization (site-wide, Logo + sameAs + Address + AreaServed)

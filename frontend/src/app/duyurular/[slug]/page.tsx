@@ -4,12 +4,12 @@ import { fetchAPI } from "@/lib/api-server";
 import { API_ENDPOINTS } from "@/endpoints/api-endpoints";
 import type { AnnouncementItem } from "@/modules/announcement/announcement.type";
 import { JsonLd } from "@/components/seo/json-ld";
+import { PUBLIC_SITE_URL as SITE_URL } from "@/lib/public-site-url";
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.kamanilan.com";
 async function fetchAnnouncement(slug: string) {
   try { return await fetchAPI<AnnouncementItem>(`${API_ENDPOINTS.ANNOUNCEMENTS}/${encodeURIComponent(slug)}`, {}, "tr"); } catch { return null; }
 }

@@ -1322,6 +1322,7 @@
           "refresh": "Yenile",
           "refreshIndex": "Google durumlarını yenile",
           "refreshingIndex": "Google denetleniyor...",
+          "requestGoogleIndex": "Google'da indeks iste",
           "create": "Yeni Haber"
         }
       },

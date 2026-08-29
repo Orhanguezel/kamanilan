@@ -8,7 +8,7 @@
 import type React from "react";
 
 import Link from "next/link";
-import { RefreshCw, SearchCheck } from "lucide-react";
+import { ExternalLink, RefreshCw, SearchCheck } from "lucide-react";
 
 import { useAdminT } from "@/app/(main)/admin/_components/common/useAdminT";
 
@@ -146,6 +146,15 @@ export const ArticlesHeader: React.FC<ArticlesHeaderProps> = ({
                   {refreshingIndex ? t("header.actions.refreshingIndex") : t("header.actions.refreshIndex")}
                 </button>
               ) : null}
+              <a
+                href="https://search.google.com/search-console?action=inspect"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center rounded-md border px-3 py-2 text-xs"
+              >
+                <ExternalLink className="mr-1.5 size-3.5" />
+                {t("header.actions.requestGoogleIndex")}
+              </a>
               <Link
                 href="/admin/articles/new"
                 className="rounded-md bg-primary px-3 py-2 text-xs text-primary-foreground"
