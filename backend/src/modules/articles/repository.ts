@@ -8,10 +8,12 @@ import { storageAssets } from "@vps/shared-backend/modules/storage/schema";
 import { publicUrlOf } from "@/modules/_shared/repo-helpers";
 import { randomUUID } from "crypto";
 import type { AdminListQuery, CreateBody, PublicListQuery, UpdateBody, CreateCommentBody } from "./validation";
+import { listArticleImages, replaceArticleImages, type ArticleImageView } from "./article-images";
 
 export type ArticleWithAsset = {
   row:       ArticleRow;
   cover_url: string | null;
+  images:    ArticleImageView[];
 };
 
 const ORDER = {
@@ -46,6 +48,7 @@ function toWithAsset(r: {
   return {
     row:       r.row,
     cover_url: publicUrlOf(r.asset_bucket, r.asset_path, r.asset_url0) ?? r.row.cover_image_url ?? null,
+    images:    [],
   };
 }
 
@@ -106,7 +109,9 @@ export async function repoGetBySlugPublic(slug: string, locale: string): Promise
     ))
     .limit(1);
   if (!rows.length) return null;
-  return toWithAsset(rows[0] as any);
+  const result = toWithAsset(rows[0] as any);
+  result.images = await listArticleImages(result.row.id);
+  return result;
 }
 
 /* ===================== ADMIN ===================== */
@@ -132,7 +137,9 @@ export async function repoListAdmin(q: AdminListQuery): Promise<ArticleWithAsset
 export async function repoGetById(id: number): Promise<ArticleWithAsset | null> {
   const rows = await baseSelect().where(eq(articles.id, id)).limit(1);
   if (!rows.length) return null;
-  return toWithAsset(rows[0] as any);
+  const result = toWithAsset(rows[0] as any);
+  result.images = await listArticleImages(result.row.id);
+  return result;
 }
 
 export async function repoCreate(b: CreateBody): Promise<ArticleWithAsset> {
@@ -174,6 +181,7 @@ export async function repoCreate(b: CreateBody): Promise<ArticleWithAsset> {
     .limit(1);
 
   if (!created.length) throw new Error("create_failed");
+  if (b.images !== undefined) await replaceArticleImages(created[0].id, b.images);
   const result = await repoGetById(created[0].id);
   if (!result) throw new Error("create_failed");
   return result;
@@ -207,6 +215,7 @@ export async function repoUpdate(id: number, b: UpdateBody): Promise<ArticleWith
   if (b.published_at     !== undefined) set.published_at     = b.published_at ?? null;
 
   await db.update(articles).set(set as any).where(eq(articles.id, id));
+  if (b.images !== undefined) await replaceArticleImages(id, b.images);
   return repoGetById(id);
 }
 

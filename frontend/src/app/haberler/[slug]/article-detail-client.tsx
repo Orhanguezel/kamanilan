@@ -122,6 +122,7 @@ export function ArticleDetailClient({ slug, initialArticle }: ArticleDetailClien
   }
 
   const cover = article.cover_url ?? article.cover_image_url;
+  const gallery = (article.images ?? []).filter((image) => !image.is_cover && image.url !== cover);
   const cat   = CATEGORY_LABELS[article.category] ?? article.category;
   const relatedArticles = (latest ?? []).filter((a) => a.slug !== slug).slice(0, relatedCount);
 
@@ -213,6 +214,19 @@ export function ArticleDetailClient({ slug, initialArticle }: ArticleDetailClien
                 dangerouslySetInnerHTML={{ __html: article.content }}
               />
             )}
+
+            {gallery.length ? (
+              <div className="grid gap-5 border-t border-black/5 pt-10 sm:grid-cols-2">
+                {gallery.map((image, index) => (
+                  <figure key={image.id ?? image.url} className="space-y-2">
+                    <div className="relative aspect-video overflow-hidden border border-border bg-muted">
+                      <Image src={image.url} alt={image.alt ?? `${article.title} - görsel ${index + 2}`} fill sizes="(max-width:768px) 100vw, 40vw" className="object-cover" />
+                    </div>
+                    {image.alt ? <figcaption className="text-xs text-[hsl(var(--col-walnut))] opacity-60">{image.alt}</figcaption> : null}
+                  </figure>
+                ))}
+              </div>
+            ) : null}
 
             {/* Tags */}
             {isEnabled("tags") && article.tags && (

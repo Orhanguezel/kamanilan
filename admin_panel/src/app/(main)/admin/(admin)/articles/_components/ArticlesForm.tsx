@@ -1,49 +1,38 @@
 "use client";
 
-// =============================================================
-// FILE: src/app/(main)/admin/(admin)/articles/_components/ArticlesForm.tsx
-// Admin Haber Create/Edit Form
-// =============================================================
-
 import type React from "react";
 import { useEffect, useState } from "react";
-
+import { FileText, ImageIcon, MessageSquare, Search, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
-import { Sparkles } from "lucide-react";
 
 import { useAdminT } from "@/app/(main)/admin/_components/common/useAdminT";
 import RichContentEditor from "@/app/(main)/admin/_components/common/RichContentEditor";
-import ArticleSeoPanel from "./ArticleSeoPanel";
 import { Button } from "@/components/ui/button";
-import type { ArticleCategory, ArticleDto, AiEnhanceResult } from "@/integrations/shared";
-import { resolveMediaUrl } from "@/lib/media-url";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { AiEnhanceResult, ArticleCategory, ArticleDto, ArticleImageDto } from "@/integrations/shared";
 
-/* ------------------------------------------------------------- */
-/* Types                                                         */
-/* ------------------------------------------------------------- */
+import ArticleImagesField from "./ArticleImagesField";
+import ArticleSeoPanel from "./ArticleSeoPanel";
 
 export type ArticlesFormValues = {
   id?: number;
-
   locale: string;
   title: string;
   slug: string;
   excerpt: string;
   content: string;
   category: ArticleCategory | "";
-
   cover_image_url: string;
   alt: string;
+  images: ArticleImageDto[];
   video_url: string;
   author: string;
   source: string;
   source_url: string;
   tags: string;
   reading_time: number;
-
   meta_title: string;
   meta_description: string;
-
   is_published: boolean;
   is_featured: boolean;
   display_order: number;
@@ -55,34 +44,27 @@ export type ArticlesFormProps = {
   loading: boolean;
   saving: boolean;
   enhancing?: boolean;
+  commentsPanel?: React.ReactNode;
   onSubmit: (values: ArticlesFormValues) => void | Promise<void>;
   onCancel?: () => void;
   onAiEnhance?: () => Promise<AiEnhanceResult | undefined>;
 };
 
-/* ------------------------------------------------------------- */
-/* Helpers                                                       */
-/* ------------------------------------------------------------- */
-
-const toBool = (v: any) => !!v;
-const toNum = (v: any, fallback = 0) => {
-  const n = typeof v === "number" ? v : Number(String(v ?? ""));
-  return Number.isFinite(n) ? n : fallback;
+const toBool = (value: unknown) => Boolean(value);
+const toNum = (value: unknown, fallback = 0) => {
+  const parsed = typeof value === "number" ? value : Number(String(value ?? ""));
+  return Number.isFinite(parsed) ? parsed : fallback;
 };
 
-const slugify = (value: string): string => {
-  if (!value) return "";
-  let s = value.trim();
-
-  const trMap: Record<string, string> = {
-    ç: "c", Ç: "c", ğ: "g", Ğ: "g", ı: "i",
-    I: "i", İ: "i", ö: "o", Ö: "o", ş: "s", Ş: "s", ü: "u", Ü: "u",
-  };
-
-  s = s.split("").map((ch) => trMap[ch] ?? ch).join("");
-  s = s.replace(/ß/g, "ss").replace(/ẞ/g, "ss");
-
-  return s
+const slugify = (value: string) =>
+  value
+    .trim()
+    .replace(/[çÇ]/g, "c")
+    .replace(/[ğĞ]/g, "g")
+    .replace(/[ıİI]/g, "i")
+    .replace(/[öÖ]/g, "o")
+    .replace(/[şŞ]/g, "s")
+    .replace(/[üÜ]/g, "u")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -90,24 +72,28 @@ const slugify = (value: string): string => {
     .trim()
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
-};
 
 const CATEGORY_OPTIONS: { value: ArticleCategory; label: string }[] = [
-  { value: "gundem",    label: "Gündem" },
-  { value: "spor",      label: "Spor" },
-  { value: "ekonomi",   label: "Ekonomi" },
+  { value: "gundem", label: "Gündem" },
+  { value: "spor", label: "Spor" },
+  { value: "ekonomi", label: "Ekonomi" },
   { value: "teknoloji", label: "Teknoloji" },
-  { value: "kultur",    label: "Kültür & Sanat" },
-  { value: "saglik",    label: "Sağlık" },
-  { value: "dunya",     label: "Dünya" },
-  { value: "yerel",     label: "Yerel" },
-  { value: "genel",     label: "Genel" },
+  { value: "kultur", label: "Kültür & Sanat" },
+  { value: "saglik", label: "Sağlık" },
+  { value: "dunya", label: "Dünya" },
+  { value: "yerel", label: "Yerel" },
+  { value: "genel", label: "Genel" },
 ];
 
-const buildInitialValues = (initial: ArticleDto | undefined): ArticlesFormValues => {
-  if (!initial) {
+function legacyImage(initial: ArticleDto): ArticleImageDto[] {
+  const url = initial.cover_image_url ?? initial.cover_url;
+  if (!url) return [];
+  return [{ url, asset_id: initial.cover_asset_id, alt: initial.alt, is_cover: true, display_order: 0 }];
+}
+
+const buildInitialValues = (initial?: ArticleDto): ArticlesFormValues => {
+  if (!initial)
     return {
-      id: undefined,
       locale: "tr",
       title: "",
       slug: "",
@@ -116,6 +102,7 @@ const buildInitialValues = (initial: ArticleDto | undefined): ArticlesFormValues
       category: "",
       cover_image_url: "",
       alt: "",
+      images: [],
       video_url: "",
       author: "",
       source: "",
@@ -128,8 +115,8 @@ const buildInitialValues = (initial: ArticleDto | undefined): ArticlesFormValues
       is_featured: false,
       display_order: 0,
     };
-  }
-
+  const images = initial.images?.length ? initial.images : legacyImage(initial);
+  const cover = images.find((image) => image.is_cover) ?? images[0];
   return {
     id: initial.id,
     locale: initial.locale ?? "tr",
@@ -137,42 +124,41 @@ const buildInitialValues = (initial: ArticleDto | undefined): ArticlesFormValues
     slug: initial.slug ?? "",
     excerpt: initial.excerpt ?? "",
     content: initial.content ?? "",
-    category: (initial.category as ArticleCategory) ?? "",
-    cover_image_url: initial.cover_image_url ?? initial.cover_url ?? "",
-    alt: initial.alt ?? "",
+    category: initial.category ?? "",
+    cover_image_url: cover?.url ?? "",
+    alt: cover?.alt ?? "",
+    images,
     video_url: initial.video_url ?? "",
     author: initial.author ?? "",
     source: initial.source ?? "",
     source_url: initial.source_url ?? "",
     tags: initial.tags ?? "",
-    reading_time: toNum(initial.reading_time, 0),
+    reading_time: toNum(initial.reading_time),
     meta_title: initial.meta_title ?? "",
     meta_description: initial.meta_description ?? "",
     is_published: toBool(initial.is_published),
     is_featured: toBool(initial.is_featured),
-    display_order: toNum(initial.display_order, 0),
+    display_order: toNum(initial.display_order),
   };
 };
 
-/* ------------------------------------------------------------- */
-/* Component                                                     */
-/* ------------------------------------------------------------- */
+const sectionClass = "space-y-4 rounded-xl border bg-card p-4";
+const inputClass = "w-full rounded-md border bg-background px-3 py-2 text-sm";
 
-export const ArticlesForm: React.FC<ArticlesFormProps> = ({
+export function ArticlesForm({
   mode,
   initialData,
   loading,
   saving,
   enhancing = false,
+  commentsPanel,
   onSubmit,
   onCancel,
   onAiEnhance,
-}) => {
+}: ArticlesFormProps) {
   const t = useAdminT("admin.articles");
-
-  const [values, setValues] = useState<ArticlesFormValues>(buildInitialValues(initialData));
+  const [values, setValues] = useState(() => buildInitialValues(initialData));
   const [slugTouched, setSlugTouched] = useState(false);
-
   const disabled = loading || saving || enhancing;
 
   useEffect(() => {
@@ -180,460 +166,330 @@ export const ArticlesForm: React.FC<ArticlesFormProps> = ({
     setSlugTouched(false);
   }, [initialData]);
 
-  const set = (patch: Partial<ArticlesFormValues>) => setValues((prev) => ({ ...prev, ...patch }));
+  const set = (patch: Partial<ArticlesFormValues>) => setValues((current) => ({ ...current, ...patch }));
+  const setImages = (images: ArticleImageDto[]) => {
+    const cover = images.find((image) => image.is_cover) ?? images[0];
+    set({ images, cover_image_url: cover?.url ?? "", alt: cover?.alt ?? "" });
+  };
 
   const handleAiEnhance = async () => {
     if (!onAiEnhance) return;
     try {
       const result = await onAiEnhance();
       if (!result) return;
-      setValues((prev) => ({
-        ...prev,
-        ...(result.title            ? { title:            result.title            } : {}),
-        ...(result.excerpt          ? { excerpt:          result.excerpt          } : {}),
-        ...(result.content          ? { content:          result.content          } : {}),
-        ...(result.meta_title       ? { meta_title:       result.meta_title       } : {}),
+      setValues((current) => ({
+        ...current,
+        ...(result.title ? { title: result.title } : {}),
+        ...(result.excerpt ? { excerpt: result.excerpt } : {}),
+        ...(result.content ? { content: result.content } : {}),
+        ...(result.meta_title ? { meta_title: result.meta_title } : {}),
         ...(result.meta_description ? { meta_description: result.meta_description } : {}),
-        ...(result.tags             ? { tags:             result.tags             } : {}),
+        ...(result.tags ? { tags: result.tags } : {}),
       }));
       toast.success(t("ai.enhanced"));
-    } catch (err: any) {
-      if (err?.data?.error === "ai_not_configured") {
-        toast.error(t("ai.notConfigured"));
-      } else {
-        const msg = err?.data?.error?.message ?? err?.data?.message ?? err?.error ?? t("errors.generic");
-        toast.error(String(msg));
-      }
+    } catch {
+      toast.error(t("errors.generic"));
     }
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
     if (disabled) return;
-
     if (!values.title.trim() || !values.slug.trim()) {
       toast.error(t("form.validation.requiredFields"));
       return;
     }
-
-    void onSubmit({
-      ...values,
-      title: values.title.trim(),
-      slug: values.slug.trim(),
-    });
+    void onSubmit({ ...values, title: values.title.trim(), slug: values.slug.trim() });
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="rounded-lg border bg-card">
-        {/* Header */}
-        <div className="border-b p-3">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <div className="text-sm font-semibold">
-                {mode === "create" ? t("form.titles.create") : t("form.titles.edit")}
-              </div>
-              <div className="text-xs text-muted-foreground">{t("form.descriptions.main")}</div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {onCancel ? (
-                <button
-                  type="button"
-                  className="rounded-md border px-3 py-1 text-xs"
-                  onClick={onCancel}
-                  disabled={disabled}
-                >
-                  {t("actions.back")}
-                </button>
-              ) : null}
-
-              <button
-                type="submit"
-                className="rounded-md bg-primary px-3 py-1 text-xs text-primary-foreground disabled:opacity-60"
-                disabled={disabled}
-              >
-                {saving
-                  ? mode === "create"
-                    ? t("actions.creating")
-                    : t("actions.saving")
-                  : mode === "create"
-                    ? t("actions.create")
-                    : t("actions.save")}
-              </button>
-
-              {loading ? (
-                <span className="rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground">
-                  {t("form.loading")}
-                </span>
-              ) : null}
-            </div>
+      <div className="sticky top-0 z-20 rounded-xl border bg-background/95 p-4 shadow-sm backdrop-blur">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="text-lg font-semibold">
+              {mode === "create" ? t("form.titles.create") : t("form.titles.edit")}
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              İçerik, görseller, yayın ve SEO alanları ayrı sekmelerde yönetilir.
+            </p>
           </div>
-        </div>
-
-        {/* Body */}
-        <div className="p-3">
-          <div className="grid gap-4 lg:grid-cols-12">
-            {/* Main fields */}
-            <div className="space-y-4 lg:col-span-8">
-              {/* Basic info */}
-              <div className="space-y-4 rounded-lg border bg-card p-3">
-                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {t("form.sections.basic")}
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">
-                    {t("form.fields.title")} <span className="text-destructive">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    value={values.title}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      set({ title: v, ...(!slugTouched ? { slug: slugify(v) } : {}) });
-                    }}
-                    disabled={disabled}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">
-                    {t("form.fields.slug")} <span className="text-destructive">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono"
-                    value={values.slug}
-                    onFocus={() => setSlugTouched(true)}
-                    onChange={(e) => {
-                      setSlugTouched(true);
-                      set({ slug: e.target.value });
-                    }}
-                    disabled={disabled}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.excerpt")}</label>
-                  <textarea
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    rows={3}
-                    value={values.excerpt}
-                    onChange={(e) => set({ excerpt: e.target.value })}
-                    disabled={disabled}
-                  />
-                </div>
-
-                <RichContentEditor
-                  label={t("form.fields.content")}
-                  value={values.content}
-                  onChange={(v) => set({ content: v })}
-                  disabled={disabled}
-                  height="340px"
-                />
-              </div>
-
-              {/* Media */}
-              <div className="space-y-4 rounded-lg border bg-card p-3">
-                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {t("form.sections.media")}
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.coverImageUrl") || "Kapak Görseli URL"}</label>
-                  {values.cover_image_url ? (
-                    <img
-                      src={resolveMediaUrl(values.cover_image_url)}
-                      alt="Kapak görseli"
-                      className="mb-2 max-h-48 w-full rounded-lg object-cover"
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
-                    />
-                  ) : null}
-                  <input
-                    type="url"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono text-xs"
-                    value={values.cover_image_url}
-                    onChange={(e) => set({ cover_image_url: e.target.value })}
-                    disabled={disabled}
-                    placeholder="https://..."
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.videoUrl")}</label>
-                  <input
-                    type="url"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono"
-                    value={values.video_url}
-                    onChange={(e) => set({ video_url: e.target.value })}
-                    disabled={disabled}
-                    placeholder="https://youtube.com/watch?v=..."
-                  />
-                  <div className="mt-1 text-xs text-muted-foreground">{t("form.fields.videoUrlHint")}</div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.alt")}</label>
-                  <input
-                    type="text"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    value={values.alt}
-                    onChange={(e) => set({ alt: e.target.value })}
-                    disabled={disabled}
-                  />
-                </div>
-              </div>
-
-              {/* SEO */}
-              <div className="space-y-4 rounded-lg border bg-card p-3">
-                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {t("form.sections.seo")}
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.metaTitle")}</label>
-                  <input
-                    type="text"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    value={values.meta_title}
-                    onChange={(e) => set({ meta_title: e.target.value })}
-                    disabled={disabled}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.metaDescription")}</label>
-                  <textarea
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    rows={3}
-                    value={values.meta_description}
-                    onChange={(e) => set({ meta_description: e.target.value })}
-                    disabled={disabled}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Sidebar */}
-            <div className="space-y-4 lg:col-span-4">
-
-              {/* Canlı SEO / GEO kalite paneli — form değerlerinden anlık hesaplanır */}
-              <ArticleSeoPanel
-                input={{
-                  title: values.title,
-                  excerpt: values.excerpt,
-                  content: values.content,
-                  meta_title: values.meta_title,
-                  meta_description: values.meta_description,
-                  image_url: values.cover_image_url,
-                }}
-              />
-
-              {/* AI Enhance — only in edit mode when handler provided */}
-              {onAiEnhance && mode === "edit" ? (
-                <div className="space-y-3 rounded-lg border bg-card p-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    <Sparkles className="size-3.5 text-violet-500" />
-                    {t("ai.title")}
-                  </div>
-                  <p className="text-xs text-muted-foreground">{t("ai.description")}</p>
-                  <Button
-                    type="button"
-                    className="w-full gap-2"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleAiEnhance}
-                    disabled={disabled}
-                  >
-                    <Sparkles className="size-3.5" />
-                    {enhancing ? t("ai.enhancing") : t("ai.enhance")}
-                  </Button>
-                  {enhancing ? (
-                    <p className="text-center text-xs text-muted-foreground animate-pulse">{t("ai.wait")}</p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {/* Publish settings */}
-              <div className="space-y-3 rounded-lg border bg-card p-3">
-                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {t("form.sections.publish")}
-                </div>
-
-                <label className="flex cursor-pointer items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4"
-                    checked={values.is_published}
-                    onChange={(e) => set({ is_published: e.target.checked })}
-                    disabled={disabled}
-                  />
-                  <span>{t("form.fields.isPublished")}</span>
-                </label>
-
-                <label className="flex cursor-pointer items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4"
-                    checked={values.is_featured}
-                    onChange={(e) => set({ is_featured: e.target.checked })}
-                    disabled={disabled}
-                  />
-                  <span>{t("form.fields.isFeatured")}</span>
-                </label>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.displayOrder")}</label>
-                  <input
-                    type="number"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    value={values.display_order}
-                    onChange={(e) => set({ display_order: toNum(e.target.value, 0) })}
-                    disabled={disabled}
-                  />
-                </div>
-              </div>
-
-              {/* Classification */}
-              <div className="space-y-3 rounded-lg border bg-card p-3">
-                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {t("form.sections.classification")}
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.category")}</label>
-                  <select
-                    className="w-full rounded-md border bg-background px-2 py-2 text-sm"
-                    value={values.category}
-                    onChange={(e) => set({ category: e.target.value as ArticleCategory | "" })}
-                    disabled={disabled}
-                  >
-                    <option value="">{t("form.fields.categoryPlaceholder")}</option>
-                    {CATEGORY_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.tags")}</label>
-                  <input
-                    type="text"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    value={values.tags}
-                    onChange={(e) => set({ tags: e.target.value })}
-                    disabled={disabled}
-                    placeholder="teknoloji, yapay zeka, mobil"
-                  />
-                  <div className="mt-1 text-xs text-muted-foreground">{t("form.fields.tagsHint")}</div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.locale")}</label>
-                  <input
-                    type="text"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    value={values.locale}
-                    onChange={(e) => set({ locale: e.target.value })}
-                    disabled={disabled}
-                    placeholder="tr"
-                  />
-                </div>
-              </div>
-
-              {/* Author / Source */}
-              <div className="space-y-3 rounded-lg border bg-card p-3">
-                <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {t("form.sections.attribution")}
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.author")}</label>
-                  <input
-                    type="text"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    value={values.author}
-                    onChange={(e) => set({ author: e.target.value })}
-                    disabled={disabled}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.source")}</label>
-                  <input
-                    type="text"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    value={values.source}
-                    onChange={(e) => set({ source: e.target.value })}
-                    disabled={disabled}
-                    placeholder="Reuters, AA, vb."
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.sourceUrl")}</label>
-                  <input
-                    type="url"
-                    className="w-full rounded-md border bg-background px-3 py-2 text-sm font-mono text-xs"
-                    value={values.source_url}
-                    onChange={(e) => set({ source_url: e.target.value })}
-                    disabled={disabled}
-                    placeholder="https://..."
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.readingTime")}</label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      className="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                      value={values.reading_time}
-                      min={0}
-                      onChange={(e) => set({ reading_time: toNum(e.target.value, 0) })}
-                      disabled={disabled}
-                    />
-                    <span className="whitespace-nowrap text-xs text-muted-foreground">{t("form.fields.minutes")}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Meta info */}
-              {initialData ? (
-                <div className="space-y-2 rounded-lg border bg-card p-3">
-                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    {t("form.sections.meta")}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    ID: <code>{initialData.id}</code>
-                  </div>
-                  {initialData.uuid ? (
-                    <div className="text-xs text-muted-foreground">
-                      UUID: <code className="break-all">{initialData.uuid}</code>
-                    </div>
-                  ) : null}
-                  {initialData.created_at ? (
-                    <div className="text-xs text-muted-foreground">
-                      {t("form.notes.createdAt")}: <code>{new Date(initialData.created_at).toLocaleString()}</code>
-                    </div>
-                  ) : null}
-                  {initialData.updated_at ? (
-                    <div className="text-xs text-muted-foreground">
-                      {t("form.notes.updatedAt")}: <code>{new Date(initialData.updated_at).toLocaleString()}</code>
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
+          <div className="flex items-center gap-2">
+            {values.images.length ? (
+              <span className="rounded-full bg-muted px-3 py-1 text-xs">{values.images.length} görsel</span>
+            ) : null}
+            {onCancel ? (
+              <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={disabled}>
+                {t("actions.back")}
+              </Button>
+            ) : null}
+            <Button type="submit" size="sm" disabled={disabled}>
+              {saving ? t("actions.saving") : mode === "create" ? t("actions.create") : t("actions.save")}
+            </Button>
           </div>
         </div>
       </div>
+
+      <Tabs defaultValue="content" className="gap-4">
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="h-11 min-w-max rounded-full bg-muted/70 p-1">
+            <TabsTrigger value="content" className="rounded-full px-4">
+              <FileText />
+              İçerik
+            </TabsTrigger>
+            <TabsTrigger value="images" className="rounded-full px-4">
+              <ImageIcon />
+              Görseller <span className="text-[10px] opacity-60">{values.images.length}</span>
+            </TabsTrigger>
+            <TabsTrigger value="publish" className="rounded-full px-4">
+              <Send />
+              Yayın
+            </TabsTrigger>
+            <TabsTrigger value="seo" className="rounded-full px-4">
+              <Search />
+              SEO
+            </TabsTrigger>
+            {commentsPanel ? (
+              <TabsTrigger value="comments" className="rounded-full px-4">
+                <MessageSquare />
+                Yorumlar
+              </TabsTrigger>
+            ) : null}
+          </TabsList>
+        </div>
+
+        <TabsContent value="content" className="space-y-4">
+          <div className={sectionClass}>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.title")} *</label>
+              <input
+                className={inputClass}
+                value={values.title}
+                required
+                disabled={disabled}
+                onChange={(event) => {
+                  const title = event.target.value;
+                  set({ title, ...(!slugTouched ? { slug: slugify(title) } : {}) });
+                }}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.slug")} *</label>
+              <input
+                className={`${inputClass} font-mono`}
+                value={values.slug}
+                required
+                disabled={disabled}
+                onFocus={() => setSlugTouched(true)}
+                onChange={(event) => {
+                  setSlugTouched(true);
+                  set({ slug: event.target.value });
+                }}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.excerpt")}</label>
+              <textarea
+                className={inputClass}
+                rows={3}
+                value={values.excerpt}
+                disabled={disabled}
+                onChange={(event) => set({ excerpt: event.target.value })}
+              />
+            </div>
+            <RichContentEditor
+              label={t("form.fields.content")}
+              value={values.content}
+              onChange={(content) => set({ content })}
+              disabled={disabled}
+              height="440px"
+            />
+          </div>
+          {onAiEnhance && mode === "edit" ? (
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-violet-200 bg-violet-50/50 p-4 dark:border-violet-900 dark:bg-violet-950/20">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <Sparkles className="size-4 text-violet-500" />
+                  {t("ai.title")}
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{t("ai.description")}</p>
+              </div>
+              <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={handleAiEnhance}>
+                {enhancing ? t("ai.enhancing") : t("ai.enhance")}
+              </Button>
+            </div>
+          ) : null}
+        </TabsContent>
+
+        <TabsContent value="images" className="space-y-4">
+          <ArticleImagesField articleId={values.id} images={values.images} disabled={disabled} onChange={setImages} />
+          <div className={sectionClass}>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.videoUrl")}</label>
+              <input
+                type="url"
+                className={`${inputClass} font-mono`}
+                value={values.video_url}
+                disabled={disabled}
+                placeholder="https://youtube.com/watch?v=..."
+                onChange={(event) => set({ video_url: event.target.value })}
+              />
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="publish" className="grid gap-4 lg:grid-cols-2">
+          <div className={sectionClass}>
+            <h2 className="text-sm font-semibold">Yayın durumu</h2>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={values.is_published}
+                disabled={disabled}
+                onChange={(event) => set({ is_published: event.target.checked })}
+              />
+              {t("form.fields.isPublished")}
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={values.is_featured}
+                disabled={disabled}
+                onChange={(event) => set({ is_featured: event.target.checked })}
+              />
+              {t("form.fields.isFeatured")}
+            </label>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.displayOrder")}</label>
+              <input
+                type="number"
+                min={0}
+                className={inputClass}
+                value={values.display_order}
+                disabled={disabled}
+                onChange={(event) => set({ display_order: toNum(event.target.value) })}
+              />
+            </div>
+          </div>
+          <div className={sectionClass}>
+            <h2 className="text-sm font-semibold">Sınıflandırma</h2>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.category")}</label>
+              <select
+                className={inputClass}
+                value={values.category}
+                disabled={disabled}
+                onChange={(event) => set({ category: event.target.value as ArticleCategory | "" })}
+              >
+                <option value="">{t("form.fields.categoryPlaceholder")}</option>
+                {CATEGORY_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.tags")}</label>
+              <input
+                className={inputClass}
+                value={values.tags}
+                disabled={disabled}
+                onChange={(event) => set({ tags: event.target.value })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.locale")}</label>
+              <input
+                className={inputClass}
+                value={values.locale}
+                disabled={disabled}
+                onChange={(event) => set({ locale: event.target.value })}
+              />
+            </div>
+          </div>
+          <div className={`${sectionClass} lg:col-span-2`}>
+            <h2 className="text-sm font-semibold">Yazar ve kaynak</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.author")}</label>
+                <input
+                  className={inputClass}
+                  value={values.author}
+                  disabled={disabled}
+                  onChange={(event) => set({ author: event.target.value })}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.source")}</label>
+                <input
+                  className={inputClass}
+                  value={values.source}
+                  disabled={disabled}
+                  onChange={(event) => set({ source: event.target.value })}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.sourceUrl")}</label>
+                <input
+                  type="url"
+                  className={`${inputClass} font-mono`}
+                  value={values.source_url}
+                  disabled={disabled}
+                  onChange={(event) => set({ source_url: event.target.value })}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.readingTime")}</label>
+                <input
+                  type="number"
+                  min={0}
+                  className={inputClass}
+                  value={values.reading_time}
+                  disabled={disabled}
+                  onChange={(event) => set({ reading_time: toNum(event.target.value) })}
+                />
+              </div>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="seo" className="grid gap-4 lg:grid-cols-[1fr_360px]">
+          <div className={sectionClass}>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.metaTitle")}</label>
+              <input
+                className={inputClass}
+                value={values.meta_title}
+                disabled={disabled}
+                onChange={(event) => set({ meta_title: event.target.value })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs text-muted-foreground">{t("form.fields.metaDescription")}</label>
+              <textarea
+                className={inputClass}
+                rows={5}
+                value={values.meta_description}
+                disabled={disabled}
+                onChange={(event) => set({ meta_description: event.target.value })}
+              />
+            </div>
+          </div>
+          <ArticleSeoPanel
+            input={{
+              title: values.title,
+              excerpt: values.excerpt,
+              content: values.content,
+              meta_title: values.meta_title,
+              meta_description: values.meta_description,
+              image_url: values.cover_image_url,
+            }}
+          />
+        </TabsContent>
+
+        {commentsPanel ? <TabsContent value="comments">{commentsPanel}</TabsContent> : null}
+      </Tabs>
     </form>
   );
-};
+}

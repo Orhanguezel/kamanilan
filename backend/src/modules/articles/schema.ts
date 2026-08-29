@@ -87,6 +87,30 @@ export const articles = mysqlTable(
 export type ArticleRow = typeof articles.$inferSelect;
 export type NewArticleRow = typeof articles.$inferInsert;
 
+export const articleImages = mysqlTable(
+  "article_images",
+  {
+    id:            char("id", { length: 36 }).notNull().primaryKey(),
+    article_id:    int("article_id", { unsigned: true }).notNull(),
+    asset_id:      char("asset_id", { length: 36 }),
+    url:           varchar("url", { length: 500 }).notNull(),
+    alt:           varchar("alt", { length: 255 }),
+    is_cover:      tinyint("is_cover", { unsigned: true }).notNull().default(0),
+    display_order: int("display_order", { unsigned: true }).notNull().default(0),
+    created_at:    datetime("created_at", { fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3)`),
+    updated_at:    datetime("updated_at", { fsp: 3 }).notNull().default(sql`CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`),
+  },
+  (t) => ({
+    uniq_url:    uniqueIndex("uniq_article_image_url").on(t.article_id, t.url),
+    idx_article: index("idx_article_image_article").on(t.article_id),
+    idx_asset:   index("idx_article_image_asset").on(t.asset_id),
+    idx_cover:   index("idx_article_image_cover").on(t.article_id, t.is_cover),
+    idx_order:   index("idx_article_image_order").on(t.article_id, t.display_order),
+  }),
+);
+
+export type ArticleImageRow = typeof articleImages.$inferSelect;
+
 // ─── Article Comments ─────────────────────────────────────────────────────────
 
 export const articleComments = mysqlTable(

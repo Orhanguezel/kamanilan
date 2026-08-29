@@ -23,10 +23,11 @@ import {
   approveCommentSchema,
 } from "./validation";
 import type { ArticleRow } from "./schema";
+import type { ArticleImageView } from "./article-images";
 import { buildAiChain, callAi, extractJson, wrapParagraphs } from "@/modules/_shared/aiChain";
 import { submitToIndexNow } from "@/modules/indexnow";
 
-function toAdminView(row: ArticleRow, coverUrl: string | null) {
+function toAdminView(row: ArticleRow, coverUrl: string | null, images: ArticleImageView[]) {
   return {
     id:               row.id,
     uuid:             row.uuid,
@@ -40,6 +41,7 @@ function toAdminView(row: ArticleRow, coverUrl: string | null) {
     cover_image_url:  row.cover_image_url  ?? null,
     cover_asset_id:   row.cover_asset_id   ?? null,
     alt:              row.alt              ?? null,
+    images,
     video_url:        row.video_url        ?? null,
     author:           row.author           ?? null,
     source:           row.source           ?? null,
@@ -60,20 +62,20 @@ function toAdminView(row: ArticleRow, coverUrl: string | null) {
 export async function adminListArticles(req: FastifyRequest, reply: FastifyReply) {
   const q = adminListQuerySchema.parse(req.query);
   const rows = await repoListAdmin(q);
-  return reply.send(rows.map((r) => toAdminView(r.row, r.cover_url)));
+  return reply.send(rows.map((r) => toAdminView(r.row, r.cover_url, r.images)));
 }
 
 export async function adminGetArticle(req: FastifyRequest, reply: FastifyReply) {
   const { id } = idParamSchema.parse(req.params);
   const r = await repoGetById(id);
   if (!r) return reply.code(404).send({ error: "not_found" });
-  return reply.send(toAdminView(r.row, r.cover_url));
+  return reply.send(toAdminView(r.row, r.cover_url, r.images));
 }
 
 export async function adminCreateArticle(req: FastifyRequest, reply: FastifyReply) {
   const body = createSchema.parse(req.body);
   const r = await repoCreate(body);
-  return reply.code(201).send(toAdminView(r.row, r.cover_url));
+  return reply.code(201).send(toAdminView(r.row, r.cover_url, r.images));
 }
 
 export async function adminUpdateArticle(req: FastifyRequest, reply: FastifyReply) {
@@ -81,7 +83,7 @@ export async function adminUpdateArticle(req: FastifyRequest, reply: FastifyRepl
   const body = updateSchema.parse(req.body);
   const r = await repoUpdate(id, body);
   if (!r) return reply.code(404).send({ error: "not_found" });
-  return reply.send(toAdminView(r.row, r.cover_url));
+  return reply.send(toAdminView(r.row, r.cover_url, r.images));
 }
 
 export async function adminDeleteArticle(req: FastifyRequest, reply: FastifyReply) {
@@ -96,7 +98,7 @@ export async function adminSetArticlePublished(req: FastifyRequest, reply: Fasti
   const r = await repoSetPublished(id, is_published);
   if (!r) return reply.code(404).send({ error: "not_found" });
   if (is_published) void submitToIndexNow([`/haberler/${r.row.slug}`, "/haberler", "/haberler-sitemap.xml"]);
-  return reply.send(toAdminView(r.row, r.cover_url));
+  return reply.send(toAdminView(r.row, r.cover_url, r.images));
 }
 
 /* ===================== ADMIN COMMENTS ===================== */

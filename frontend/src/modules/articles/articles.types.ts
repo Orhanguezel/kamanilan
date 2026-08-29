@@ -9,6 +9,15 @@ export type ArticleCategory =
   | 'yerel'
   | 'genel';
 
+export interface ArticleImage {
+  id: string;
+  asset_id: string | null;
+  url: string;
+  alt: string | null;
+  is_cover: boolean;
+  display_order: number;
+}
+
 export interface Article {
   id: number;
   uuid: string;
@@ -21,6 +30,7 @@ export interface Article {
   cover_url: string | null;
   cover_image_url: string | null;
   alt: string | null;
+  images?: ArticleImage[];
   video_url: string | null;
   author: string | null;
   source: string | null;

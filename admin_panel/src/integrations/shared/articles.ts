@@ -3,20 +3,29 @@
 // Articles (kendi haberlerimiz) modülü – backend uyumlu tipler
 // =============================================================
 
-import type { BoolLike } from '@/integrations/shared/common';
+import type { BoolLike } from "@/integrations/shared/common";
 
 export type ArticleCategory =
-  | 'gundem'
-  | 'spor'
-  | 'ekonomi'
-  | 'teknoloji'
-  | 'kultur'
-  | 'saglik'
-  | 'dunya'
-  | 'yerel'
-  | 'genel';
+  | "gundem"
+  | "spor"
+  | "ekonomi"
+  | "teknoloji"
+  | "kultur"
+  | "saglik"
+  | "dunya"
+  | "yerel"
+  | "genel";
 
-export type ArticleSortable = 'published_at' | 'created_at' | 'display_order';
+export type ArticleSortable = "published_at" | "created_at" | "display_order";
+
+export interface ArticleImageDto {
+  id?: string;
+  asset_id?: string | null;
+  url: string;
+  alt: string | null;
+  is_cover: boolean;
+  display_order: number;
+}
 
 export interface ArticleDto {
   id: number;
@@ -34,6 +43,7 @@ export interface ArticleDto {
   cover_image_url: string | null;
   cover_asset_id: string | null;
   alt: string | null;
+  images: ArticleImageDto[];
 
   video_url: string | null;
 
@@ -65,7 +75,7 @@ export interface ArticleListQueryParams {
   tags?: string;
 
   sort?: ArticleSortable;
-  order?: 'asc' | 'desc';
+  order?: "asc" | "desc";
 
   limit?: number;
   offset?: number;
@@ -81,6 +91,7 @@ interface ArticleBasePayload {
   cover_image_url?: string | null;
   cover_asset_id?: string | null;
   alt?: string;
+  images?: ArticleImageDto[];
   video_url?: string | null;
   author?: string;
   source?: string;

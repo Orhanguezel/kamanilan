@@ -62,6 +62,7 @@ export type AdminImageUploadFieldProps = {
 
   previewAspect?: '16x9' | '4x3' | '1x1';
   previewObjectFit?: 'cover' | 'contain';
+  showPreview?: boolean;
 };
 
 const LIBRARY_PAGE_SIZE = 24;
@@ -217,6 +218,7 @@ export const AdminImageUploadField: React.FC<AdminImageUploadFieldProps> = ({
 
   previewAspect = '16x9',
   previewObjectFit = 'cover',
+  showPreview = true,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [createAssetAdmin, { isLoading: isUploading }] = useCreateAssetAdminMutation();
@@ -646,7 +648,7 @@ export const AdminImageUploadField: React.FC<AdminImageUploadFieldProps> = ({
           </Button>
         </div>
 
-        {!multiple ? <SinglePreview /> : <MultiPreview />}
+        {showPreview ? (!multiple ? <SinglePreview /> : <MultiPreview />) : null}
 
         {/* Upload/Library Modal */}
         <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>

@@ -58,6 +58,34 @@ CREATE TABLE IF NOT EXISTS `articles` (
   KEY `idx_art_cover_asset`          (`cover_asset_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `article_images` (
+  `id`            CHAR(36)     NOT NULL,
+  `article_id`    INT UNSIGNED NOT NULL,
+  `asset_id`      CHAR(36)         NULL,
+  `url`           VARCHAR(500) NOT NULL,
+  `alt`           VARCHAR(255)     NULL,
+  `is_cover`      TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
+  `display_order` INT UNSIGNED NOT NULL DEFAULT 0,
+  `created_at`    DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  `updated_at`    DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_article_image_url` (`article_id`, `url`),
+  KEY `idx_article_image_article` (`article_id`),
+  KEY `idx_article_image_asset` (`asset_id`),
+  KEY `idx_article_image_cover` (`article_id`, `is_cover`),
+  KEY `idx_article_image_order` (`article_id`, `display_order`),
+  CONSTRAINT `fk_article_image_article`
+    FOREIGN KEY (`article_id`) REFERENCES `articles` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Mevcut tekil kapakları deterministik galeri başlangıcı olarak koru.
+INSERT IGNORE INTO `article_images`
+  (`id`, `article_id`, `asset_id`, `url`, `alt`, `is_cover`, `display_order`)
+SELECT UUID(), `id`, `cover_asset_id`, `cover_image_url`, `alt`, 1, 0
+FROM `articles`
+WHERE `cover_image_url` IS NOT NULL AND TRIM(`cover_image_url`) <> '';
+
 -- ============================================================
 -- Örnek veriler
 -- ============================================================

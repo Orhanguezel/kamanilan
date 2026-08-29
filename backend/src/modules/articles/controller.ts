@@ -9,12 +9,13 @@ import {
 } from "./repository";
 import { publicListQuerySchema, slugParamSchema, createCommentSchema } from "./validation";
 import type { ArticleRow } from "./schema";
+import type { ArticleImageView } from "./article-images";
 import { db } from "@/db/client";
 import { eq } from "drizzle-orm";
 import { profiles } from "@vps/shared-backend/modules/profiles/schema";
 import type { JwtUser } from "@vps/shared-backend/middleware/auth";
 
-function toPublicView(row: ArticleRow, coverUrl: string | null) {
+function toPublicView(row: ArticleRow, coverUrl: string | null, images: ArticleImageView[]) {
   return {
     id:               row.id,
     uuid:             row.uuid,
@@ -27,6 +28,7 @@ function toPublicView(row: ArticleRow, coverUrl: string | null) {
     cover_url:        coverUrl,
     cover_image_url:  row.cover_image_url  ?? null,
     alt:              row.alt              ?? null,
+    images,
     video_url:        row.video_url        ?? null,
     author:           row.author           ?? null,
     source:           row.source           ?? null,
@@ -49,7 +51,7 @@ export async function listArticles(req: FastifyRequest, reply: FastifyReply) {
     repoCountPublic(q),
   ]);
   reply.header("x-total-count", String(total));
-  return reply.send(rows.map((r) => toPublicView(r.row, r.cover_url)));
+  return reply.send(rows.map((r) => toPublicView(r.row, r.cover_url, r.images)));
 }
 
 /** GET /articles/:slug */
@@ -58,7 +60,7 @@ export async function getArticle(req: FastifyRequest, reply: FastifyReply) {
   const locale = (req.query as any)?.locale ?? "tr";
   const r = await repoGetBySlugPublic(slug, locale);
   if (!r) return reply.code(404).send({ error: "not_found" });
-  return reply.send(toPublicView(r.row, r.cover_url));
+  return reply.send(toPublicView(r.row, r.cover_url, r.images));
 }
 
 /** GET /articles/:slug/comments – approved comments (public) */

@@ -10,6 +10,25 @@ export const ARTICLE_CATEGORIES = [
 
 export type ArticleCategory = typeof ARTICLE_CATEGORIES[number];
 
+const mediaUrlSchema = z.string().trim().max(500).refine((value) => {
+  if (value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}, "Geçerli bir medya URL'si girin");
+
+export const articleImageSchema = z.object({
+  id:            z.string().uuid().optional(),
+  asset_id:      z.string().uuid().optional().nullable(),
+  url:           mediaUrlSchema,
+  alt:           z.string().max(255).optional().nullable(),
+  is_cover:      z.coerce.boolean().optional(),
+  display_order: z.coerce.number().int().min(0).optional(),
+});
+
 export const idParamSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
@@ -44,9 +63,10 @@ export const createSchema = z.object({
   content:  z.string().optional().nullable(),
   category: z.enum(ARTICLE_CATEGORIES).optional().default("genel"),
 
-  cover_image_url: z.string().url().optional().nullable(),
+  cover_image_url: mediaUrlSchema.optional().nullable(),
   cover_asset_id:  z.string().uuid().optional().nullable(),
   alt:             z.string().max(255).optional().nullable(),
+  images:          z.array(articleImageSchema).max(30).optional(),
 
   video_url: z.string().url().optional().nullable(),
 
@@ -77,6 +97,7 @@ export type PublicListQuery = z.infer<typeof publicListQuerySchema>;
 export type AdminListQuery  = z.infer<typeof adminListQuerySchema>;
 export type CreateBody      = z.infer<typeof createSchema>;
 export type UpdateBody      = z.infer<typeof updateSchema>;
+export type ArticleImageInput = z.infer<typeof articleImageSchema>;
 
 // ─── Comments ─────────────────────────────────────────────────────────────────
 

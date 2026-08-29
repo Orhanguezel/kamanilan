@@ -76,14 +76,14 @@ export default function AdminArticlesDetailClient({ id }: { id: string }) {
     };
   }, [id, isCreateMode, triggerGetById]);
 
-  const [createArticle, createState]   = useCreateArticleAdminMutation();
-  const [updateArticle, updateState]   = useUpdateArticleAdminMutation();
-  const [aiEnhance,     aiEnhanceState] = useAiEnhanceArticleAdminMutation();
+  const [createArticle, createState] = useCreateArticleAdminMutation();
+  const [updateArticle, updateState] = useUpdateArticleAdminMutation();
+  const [aiEnhance, aiEnhanceState] = useAiEnhanceArticleAdminMutation();
 
-  const loading   = getState.isLoading || getState.isFetching;
-  const saving    = createState.isLoading || updateState.isLoading;
+  const loading = getState.isLoading || getState.isFetching;
+  const saving = createState.isLoading || updateState.isLoading;
   const enhancing = aiEnhanceState.isLoading;
-  const busy      = loading || saving || enhancing;
+  const busy = loading || saving || enhancing;
 
   const mode = isCreateMode ? "create" : "edit";
 
@@ -93,25 +93,26 @@ export default function AdminArticlesDetailClient({ id }: { id: string }) {
     try {
       if (mode === "create") {
         const payload: ArticleCreatePayload = {
-          locale:           values.locale || undefined,
-          title:            values.title.trim(),
-          slug:             values.slug.trim(),
-          excerpt:          values.excerpt.trim() || undefined,
-          content:          values.content.trim() || undefined,
-          category:         values.category || undefined,
-          cover_image_url:  values.cover_image_url.trim() || undefined,
-          alt:              values.alt.trim() || undefined,
-          video_url:        values.video_url.trim() || undefined,
-          author:           values.author.trim() || undefined,
-          source:           values.source.trim() || undefined,
-          source_url:       values.source_url.trim() || undefined,
-          tags:             values.tags.trim() || undefined,
-          reading_time:     values.reading_time ?? 0,
-          meta_title:       values.meta_title.trim() || undefined,
+          locale: values.locale || undefined,
+          title: values.title.trim(),
+          slug: values.slug.trim(),
+          excerpt: values.excerpt.trim() || undefined,
+          content: values.content.trim() || undefined,
+          category: values.category || undefined,
+          cover_image_url: values.cover_image_url.trim() || undefined,
+          alt: values.alt.trim() || undefined,
+          images: values.images,
+          video_url: values.video_url.trim() || undefined,
+          author: values.author.trim() || undefined,
+          source: values.source.trim() || undefined,
+          source_url: values.source_url.trim() || undefined,
+          tags: values.tags.trim() || undefined,
+          reading_time: values.reading_time ?? 0,
+          meta_title: values.meta_title.trim() || undefined,
           meta_description: values.meta_description.trim() || undefined,
-          is_published:     values.is_published ? 1 : 0,
-          is_featured:      values.is_featured ? 1 : 0,
-          display_order:    values.display_order ?? 0,
+          is_published: values.is_published ? 1 : 0,
+          is_featured: values.is_featured ? 1 : 0,
+          display_order: values.display_order ?? 0,
         };
 
         const created = await createArticle(payload).unwrap();
@@ -135,25 +136,26 @@ export default function AdminArticlesDetailClient({ id }: { id: string }) {
       }
 
       const patch: ArticleUpdatePayload = {
-        locale:           values.locale || undefined,
-        title:            values.title.trim(),
-        slug:             values.slug.trim(),
-        excerpt:          values.excerpt.trim() || undefined,
-        content:          values.content.trim() || undefined,
-        category:         values.category || undefined,
-        cover_image_url:  values.cover_image_url.trim() || null,
-        alt:              values.alt.trim() || undefined,
-        video_url:        values.video_url.trim() || undefined,
-        author:           values.author.trim() || undefined,
-        source:           values.source.trim() || undefined,
-        source_url:       values.source_url.trim() || undefined,
-        tags:             values.tags.trim() || undefined,
-        reading_time:     values.reading_time ?? 0,
-        meta_title:       values.meta_title.trim() || undefined,
+        locale: values.locale || undefined,
+        title: values.title.trim(),
+        slug: values.slug.trim(),
+        excerpt: values.excerpt.trim() || undefined,
+        content: values.content.trim() || undefined,
+        category: values.category || undefined,
+        cover_image_url: values.cover_image_url.trim() || null,
+        alt: values.alt.trim() || undefined,
+        images: values.images,
+        video_url: values.video_url.trim() || undefined,
+        author: values.author.trim() || undefined,
+        source: values.source.trim() || undefined,
+        source_url: values.source_url.trim() || undefined,
+        tags: values.tags.trim() || undefined,
+        reading_time: values.reading_time ?? 0,
+        meta_title: values.meta_title.trim() || undefined,
         meta_description: values.meta_description.trim() || undefined,
-        is_published:     values.is_published ? 1 : 0,
-        is_featured:      values.is_featured ? 1 : 0,
-        display_order:    values.display_order ?? 0,
+        is_published: values.is_published ? 1 : 0,
+        is_featured: values.is_featured ? 1 : 0,
+        display_order: values.display_order ?? 0,
       };
 
       await updateArticle({ id: baseId, patch }).unwrap();
@@ -196,11 +198,8 @@ export default function AdminArticlesDetailClient({ id }: { id: string }) {
         onSubmit={handleSubmit}
         onCancel={onCancel}
         onAiEnhance={!isCreateMode ? handleAiEnhance : undefined}
+        commentsPanel={!isCreateMode && article?.id ? <ArticleCommentsPanel articleId={article.id} /> : undefined}
       />
-
-      {!isCreateMode && article?.id ? (
-        <ArticleCommentsPanel articleId={article.id} />
-      ) : null}
     </div>
   );
 }
