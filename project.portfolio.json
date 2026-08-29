@@ -2,10 +2,10 @@
   "schemaVersion": 2,
   "project": {
     "key": "kamanilan",
-    "title": "Kamanilan",
-    "summary": "Real estate listing and property management platform with customer web, admin panel, multi-language support and integrated payment.",
-    "description": "Real estate listing and property management platform with customer web, admin panel, multi-language support and integrated payment.",
-    "category": "web-ecommerce",
+    "title": "Kaman İlan",
+    "summary": "Kaman ve Kırşehir odaklı ücretsiz ilan, yerel haber, duyuru ve işletme reklam platformu; mağaza profilleri ve yapay zekâ destekli haber akışıyla yerel dijital pazar yeri.",
+    "description": "Kaman İlan (kamanilan.com), Kaman/Kırşehir bölgesine odaklı yerel bir dijital platformdur. Bireysel ilanlar ücretsizdir; gelir, yerel işletmelere satılan banner/slot reklam motorundan ve ileride öne çıkan ilan ile ürün satışından gelir. Yapay zekâ destekli haber hattı kaynak haberleri özgünleştirip yerel bağlamla yeniden yazar, görseller token harcamadan yerelde üretilip eşlenir. İlan, haber, duyuru, mağaza ve reklam modülleri tek Next.js + Fastify + MySQL mimarisinde çalışır; SEO/GEO (NewsArticle şeması, haber sitemap/RSS, IndexNow) baştan gömülüdür.",
+    "category": "web-platform",
     "status": "live",
     "ownership": "own",
     "owner": {
@@ -22,16 +22,18 @@
   "services": [
     "Frontend Development",
     "Backend Development",
-    "Admin Panel"
+    "Admin Panel",
+    "SEO / GEO",
+    "Reklam Motoru",
+    "AI İçerik"
   ],
   "technologies": [
     "Next.js",
     "React",
     "TypeScript",
-    "Radix UI",
     "Tailwind CSS",
+    "Radix UI",
     "Framer Motion",
-    "next-intl",
     "React Query",
     "Fastify",
     "Drizzle ORM",
@@ -42,15 +44,18 @@
     "Nodemailer",
     "JWT",
     "Iyzipay",
-    "Google OAuth"
+    "Google OAuth",
+    "IndexNow"
   ],
   "features": [
-    "Property listings",
-    "Admin management",
-    "Multi-language support",
-    "Iyzipay payment integration",
-    "Google OAuth",
-    "Email notifications"
+    "Ücretsiz yerel ilan yayını ve mağaza profilleri",
+    "Yapay zekâ destekli yerel haber hattı (özgünleştirme + yerel görsel)",
+    "Duyuru, kampanya ve etkinlik akışı",
+    "İşletmelere banner/slot reklam motoru (kampanya, ölçüm, raporlama)",
+    "SEO/GEO: NewsArticle şeması, haber sitemap + RSS, IndexNow",
+    "Google Search Console indeks durumu takibi",
+    "Iyzipay ödeme altyapısı (ileride ürün satışı)",
+    "Google OAuth ile giriş, e-posta bildirimleri"
   ],
   "timeline": {
     "startedAt": "2025-01-01",
@@ -65,23 +70,29 @@
   },
   "media": [
     {
-      "id": "legacy-1",
+      "id": "cover-1",
       "role": "cover",
       "src": "/assets/imgs/work/projects/kamanilan.png",
-      "alt": "Kamanilan Real Estate Platform",
-      "caption": "",
+      "alt": "Kaman İlan yerel ilan, haber ve reklam platformu ana ekranı",
+      "caption": "Kaman İlan — Kaman/Kırşehir yerel dijital pazar yeri",
       "displayPermission": true,
       "rightsConfirmed": true
     }
   ],
   "channels": {
     "website": {
-      "enabled": false,
-      "disabledReason": "CRM v2 geçişinde web yayın içeriği ve izinleri kullanıcı onayı bekliyor"
+      "enabled": true,
+      "title": "Kaman İlan — Yerel İlan, Haber ve Reklam Platformu",
+      "summary": "Kaman ve Kırşehir için ücretsiz ilan, yerel haber, duyuru ve işletme reklamı sunan yerel dijital pazar yeri.",
+      "description": "Kaman İlan, bölgenin ilanlarını, haberlerini ve duyurularını tek yerde toplayan yerel platformdur. Bireysel ilanlar ücretsizdir; yerel işletmeler mağaza açar ve banner reklam motoruyla hedefli reklam verir. Yapay zekâ destekli haber hattı yerel gündemi özgün içerikle günceller. Next.js + Fastify + MySQL üzerinde, SEO/GEO uyumu baştan gömülü olarak çalışır.",
+      "seoTitle": "Kaman İlan — Kaman & Kırşehir İlan, Haber ve Reklam",
+      "seoDescription": "Kaman ve Kırşehir'in ücretsiz ilan, yerel haber ve duyuru platformu. Mağaza aç, ilan ver, yerel işletme reklamı yayınla; güncel Kaman haberleri tek yerde.",
+      "category": "web-platform",
+      "imageIds": ["cover-1"]
     },
     "bionluk": {
       "enabled": false,
-      "disabledReason": "CRM v2 geçişinde Bionluk içeriği ve ticari uygunluk kullanıcı onayı bekliyor"
+      "disabledReason": "Kaman İlan sahip olunan bir ürün platformudur, Bionluk'ta satılan bir hizmet paketi değildir; portföy/ilan kanalı bu proje için uygun değil."
     }
   },
   "publication": {
@@ -93,5 +104,5 @@
     "controlPlane": "gzl-gelir-crm",
     "lastChangedBy": "orhan"
   },
-  "updatedAt": "2026-08-16T13:28:54.832Z"
+  "updatedAt": "2026-08-29T20:30:00.000Z"
 }
