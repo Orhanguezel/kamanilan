@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import ReactDOM from "react-dom";
 import { t } from "@/lib/t";
 import { HomeClient } from "@/components/home/home-client";
 import { SponsoredBusinessesSection } from "@/components/home/sponsored-businesses-section";
@@ -29,6 +30,14 @@ async function fetchSliders(): Promise<SliderItem[]> {
 }
 
 export default async function HomePage() {
+  // LCP = hero görseli (kaman-walnut-orchard). Hero client component olduğu için
+  // priority preload'ı ancak hydrate'te enjekte oluyordu (ölçümde Load Delay ~1,7s).
+  // Server component'ten preload edince tarayıcı ilk HTML'de keşfeder, hemen indirir.
+  ReactDOM.preload("/images/home/kaman-walnut-orchard.webp", {
+    as: "image",
+    fetchPriority: "high",
+  });
+
   const sliders = await fetchSliders();
 
   return (
