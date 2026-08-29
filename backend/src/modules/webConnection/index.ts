@@ -4,6 +4,31 @@ import { z } from "zod";
 import { pool } from "@/db/client";
 import { isValidContentApiKey } from "./auth";
 
+// Tanitio/entegrasyon API'si daima www + https mutlak URL yayınlar.
+// apex (kamanilan.com) 301 → www; relative yol → www mutlak; dış host (Cloudinary)
+// yalnız https'e çekilir. "resimler kırık" kök nedeni: ham/apex image_url'ler.
+const PUBLIC_ORIGIN = "https://www.kamanilan.com";
+
+function absoluteUrl(value: string | null | undefined): string | null {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  if (raw.startsWith("//")) return `https:${raw}`;
+  if (raw.startsWith("/")) return `${PUBLIC_ORIGIN}${raw}`;
+  if (!/^https?:\/\//i.test(raw)) return `${PUBLIC_ORIGIN}/${raw}`;
+  try {
+    const u = new URL(raw);
+    u.protocol = "https:";
+    if (u.hostname === "kamanilan.com") u.hostname = "www.kamanilan.com";
+    return u.toString();
+  } catch {
+    return raw;
+  }
+}
+
+function pageUrl(path: string): string {
+  return `${PUBLIC_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(24),
   offset: z.coerce.number().int().min(0).default(0),
@@ -155,11 +180,12 @@ export async function registerWebConnection(app: FastifyInstance) {
       title: row.title,
       excerpt: row.excerpt,
       url: row.content_type === "announcement"
-        ? `https://kamanilan.com/duyurular/${row.slug}`
+        ? pageUrl(`/duyurular/${row.slug}`)
         : row.content_type === "page"
-          ? `https://kamanilan.com/${row.slug}`
-          : `https://kamanilan.com/haberler/${row.slug}`,
-      image_url: row.image_url,
+          ? pageUrl(`/${row.slug}`)
+          : pageUrl(`/haberler/${row.slug}`),
+      image_url: absoluteUrl(row.image_url),
+      og_image: absoluteUrl(row.image_url),
       category: row.category,
       tags: tagsOf(row.tags),
       popularity: Number(row.popularity ?? 0),
@@ -202,8 +228,9 @@ export async function registerWebConnection(app: FastifyInstance) {
       slug: row.slug,
       title: row.title,
       excerpt: row.excerpt ?? row.description,
-      url: `https://kamanilan.com/ilan/${row.slug}`,
-      image_url: row.image_url,
+      url: pageUrl(`/ilan/${row.slug}`),
+      image_url: absoluteUrl(row.image_url),
+      og_image: absoluteUrl(row.image_url),
       category: row.category,
       subcategory: row.subcategory,
       price: row.price == null ? null : Number(row.price),
@@ -233,7 +260,7 @@ export async function registerWebConnection(app: FastifyInstance) {
     return {
       tenant: "kamanilan",
       brand: "Kaman İlan",
-      website: "https://kamanilan.com",
+      website: PUBLIC_ORIGIN,
       sector: "Kaman ve Kırşehir yerel ilan ve içerik platformu",
       audience: ["Kaman halkı", "Kırşehir bölgesi", "yerel üreticiler", "alıcılar", "satıcılar"],
       contentPillars: ["yerel ilanlar", "tarım ve hayvancılık", "Kaman cevizi", "yerel haberler", "duyurular"],
