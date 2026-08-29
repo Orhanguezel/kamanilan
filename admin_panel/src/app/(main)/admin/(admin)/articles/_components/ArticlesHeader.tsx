@@ -8,6 +8,7 @@
 import type React from "react";
 
 import Link from "next/link";
+import { RefreshCw, SearchCheck } from "lucide-react";
 
 import { useAdminT } from "@/app/(main)/admin/_components/common/useAdminT";
 
@@ -25,6 +26,8 @@ export type ArticlesHeaderProps = {
   total: number;
   onFiltersChange: (next: ArticlesFilters) => void;
   onRefresh?: () => void;
+  onRefreshIndex?: () => void;
+  refreshingIndex?: boolean;
 };
 
 export const ArticlesHeader: React.FC<ArticlesHeaderProps> = ({
@@ -32,6 +35,8 @@ export const ArticlesHeader: React.FC<ArticlesHeaderProps> = ({
   total,
   onFiltersChange,
   onRefresh,
+  onRefreshIndex,
+  refreshingIndex = false,
 }) => {
   const t = useAdminT("admin.articles");
 
@@ -129,7 +134,18 @@ export const ArticlesHeader: React.FC<ArticlesHeaderProps> = ({
               ) : null}
             </div>
 
-            <div className="mt-3 flex justify-end">
+            <div className="mt-3 flex flex-wrap justify-end gap-2">
+              {onRefreshIndex ? (
+                <button
+                  type="button"
+                  className="inline-flex items-center rounded-md border px-3 py-2 text-xs disabled:opacity-60"
+                  onClick={onRefreshIndex}
+                  disabled={refreshingIndex}
+                >
+                  {refreshingIndex ? <RefreshCw className="mr-1.5 size-3.5 animate-spin" /> : <SearchCheck className="mr-1.5 size-3.5" />}
+                  {refreshingIndex ? t("header.actions.refreshingIndex") : t("header.actions.refreshIndex")}
+                </button>
+              ) : null}
               <Link
                 href="/admin/articles/new"
                 className="rounded-md bg-primary px-3 py-2 text-xs text-primary-foreground"

@@ -10,7 +10,11 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { useAdminT } from "@/app/(main)/admin/_components/common/useAdminT";
-import { useListArticlesAdminQuery, useUpdateArticleAdminMutation } from "@/integrations/hooks";
+import {
+  useListArticlesAdminQuery,
+  useRefreshArticleGscAdminMutation,
+  useUpdateArticleAdminMutation,
+} from "@/integrations/hooks";
 import type { ArticleCategory, ArticleDto } from "@/integrations/shared";
 
 import type { ArticlesFilters } from "./_components/ArticlesHeader";
@@ -68,6 +72,18 @@ export default function AdminArticlesClient() {
   }
 
   const [updateArticle, updateState] = useUpdateArticleAdminMutation();
+  const [refreshArticleGsc, refreshGscState] = useRefreshArticleGscAdminMutation();
+
+  async function onRefreshIndex() {
+    try {
+      const result = await refreshArticleGsc().unwrap();
+      await listQ.refetch();
+      toast.success(t("messages.indexRefreshed", { checked: result.checked, failed: result.failed }));
+    } catch (err: unknown) {
+      const code = (err as { data?: { error?: string } })?.data?.error;
+      toast.error(code === "gsc_oauth_missing" ? t("messages.indexConnectionMissing") : t("messages.indexRefreshError"));
+    }
+  }
 
   async function onSaveOrder() {
     try {
@@ -92,6 +108,8 @@ export default function AdminArticlesClient() {
         total={total}
         onFiltersChange={setFilters}
         onRefresh={() => listQ.refetch()}
+        onRefreshIndex={onRefreshIndex}
+        refreshingIndex={refreshGscState.isLoading}
       />
 
       <ArticlesList

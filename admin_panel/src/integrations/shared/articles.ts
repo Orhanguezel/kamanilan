@@ -27,6 +27,18 @@ export interface ArticleImageDto {
   display_order: number;
 }
 
+export type ArticleGscCategory = "indexed" | "not_indexed" | "issue" | "not_checked";
+
+export interface ArticleGscStatusDto {
+  url: string;
+  category: ArticleGscCategory;
+  label: string;
+  verdict: string | null;
+  coverage_state: string | null;
+  last_crawl: string | null;
+  checked_at: string | null;
+}
+
 export interface ArticleDto {
   id: number;
   uuid: string;
@@ -64,6 +76,13 @@ export interface ArticleDto {
   published_at: string | null;
   created_at: string;
   updated_at: string;
+  gsc: ArticleGscStatusDto | null;
+}
+
+export interface ArticleGscRefreshResult {
+  total: number;
+  checked: number;
+  failed: number;
 }
 
 export interface ArticleListQueryParams {

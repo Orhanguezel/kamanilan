@@ -26,8 +26,14 @@ import type { ArticleRow } from "./schema";
 import type { ArticleImageView } from "./article-images";
 import { buildAiChain, callAi, extractJson, wrapParagraphs } from "@/modules/_shared/aiChain";
 import { submitToIndexNow } from "@/modules/indexnow";
+import { readArticleGscStatuses, refreshPublishedArticleGsc, type ArticleGscStatus } from "./gsc-index";
 
-function toAdminView(row: ArticleRow, coverUrl: string | null, images: ArticleImageView[]) {
+function toAdminView(
+  row: ArticleRow,
+  coverUrl: string | null,
+  images: ArticleImageView[],
+  gsc?: ArticleGscStatus,
+) {
   return {
     id:               row.id,
     uuid:             row.uuid,
@@ -56,13 +62,28 @@ function toAdminView(row: ArticleRow, coverUrl: string | null, images: ArticleIm
     published_at:     row.published_at     ?? null,
     created_at:       row.created_at,
     updated_at:       row.updated_at,
+    gsc:              gsc ?? null,
   };
 }
 
 export async function adminListArticles(req: FastifyRequest, reply: FastifyReply) {
   const q = adminListQuerySchema.parse(req.query);
   const rows = await repoListAdmin(q);
-  return reply.send(rows.map((r) => toAdminView(r.row, r.cover_url, r.images)));
+  const gscBySlug = await readArticleGscStatuses(rows.map((r) => r.row.slug));
+  return reply.send(rows.map((r) => toAdminView(r.row, r.cover_url, r.images, gscBySlug.get(r.row.slug))));
+}
+
+export async function adminRefreshArticleGsc(req: FastifyRequest, reply: FastifyReply) {
+  try {
+    return reply.send(await refreshPublishedArticleGsc());
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "gsc_refresh_failed";
+    req.log.error({ err: error }, "[articles:gsc] refresh failed");
+    if (message === "gsc_oauth_missing") {
+      return reply.code(409).send({ error: "gsc_oauth_missing", message: "Google Search Console bağlantısı yapılandırılmamış." });
+    }
+    return reply.code(502).send({ error: "gsc_refresh_failed", message: "Google indeks durumları yenilenemedi." });
+  }
 }
 
 export async function adminGetArticle(req: FastifyRequest, reply: FastifyReply) {

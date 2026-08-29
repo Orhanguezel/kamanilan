@@ -5,7 +5,7 @@
 // Admin Haberler — Kompakt liste görünümü (responsive, no-overflow)
 // =============================================================
 
-import type React from "react";
+import { useMemo, type FC } from "react";
 
 import Link from "next/link";
 
@@ -16,6 +16,7 @@ import { useAdminT } from "@/app/(main)/admin/_components/common/useAdminT";
 import { Button } from "@/components/ui/button";
 import { useDeleteArticleAdminMutation, useSetArticlePublishedMutation } from "@/integrations/hooks";
 import type { ArticleDto } from "@/integrations/shared";
+import { scoreArticleSeoQuality } from "@/integrations/shared/article-seo-quality";
 import { resolveMediaUrl } from "@/lib/media-url";
 
 export type ArticlesListProps = {
@@ -53,7 +54,14 @@ const CATEGORY_LABELS: Record<string, string> = {
   genel:     "Genel",
 };
 
-export const ArticlesList: React.FC<ArticlesListProps> = ({
+const GSC_BADGE_CLASS = {
+  indexed: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  not_indexed: "border-amber-200 bg-amber-50 text-amber-700",
+  issue: "border-red-200 bg-red-50 text-red-700",
+  not_checked: "text-muted-foreground",
+} as const;
+
+export const ArticlesList: FC<ArticlesListProps> = ({
   items,
   loading,
   onSaveOrder,
@@ -65,6 +73,17 @@ export const ArticlesList: React.FC<ArticlesListProps> = ({
   const t = useAdminT("admin.articles");
   const rows = items ?? [];
   const hasData = rows.length > 0;
+  const seoById = useMemo(() => new Map(rows.map((item) => [
+    item.id,
+    scoreArticleSeoQuality({
+      title: item.title,
+      excerpt: item.excerpt,
+      content: item.content,
+      meta_title: item.meta_title,
+      meta_description: item.meta_description,
+      image_url: item.cover_url ?? item.cover_image_url,
+    }),
+  ])), [rows]);
 
   const [deleteArticle,  { isLoading: isDeleting }]   = useDeleteArticleAdminMutation();
   const [setPublished,   { isLoading: isPublishing }]  = useSetArticlePublishedMutation();
@@ -139,6 +158,8 @@ export const ArticlesList: React.FC<ArticlesListProps> = ({
             const published = isPublished(item.is_published);
             const featured  = isFeatured(item.is_featured);
             const coverUrl = resolveMediaUrl(item.cover_url ?? item.cover_image_url);
+            const seo = seoById.get(item.id);
+            const gsc = item.gsc;
 
             return (
               <div
@@ -190,6 +211,32 @@ export const ArticlesList: React.FC<ArticlesListProps> = ({
                     {item.video_url ? (
                       <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-700">
                         {t("list.status.hasVideo")}
+                      </span>
+                    ) : null}
+
+                    {seo ? (
+                      <span
+                        className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] ${
+                          seo.score === 100 && seo.gate_passed
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : seo.gate_passed
+                              ? "border-blue-200 bg-blue-50 text-blue-700"
+                              : "border-red-200 bg-red-50 text-red-700"
+                        }`}
+                        title={seo.gate_passed ? t("list.seo.gatePassed") : t("list.seo.gateRemaining")}
+                      >
+                        {t("list.seo.score", { score: seo.score })} · {seo.gate_passed ? t("list.seo.ready") : t("list.seo.blocked")}
+                      </span>
+                    ) : null}
+
+                    {gsc ? (
+                      <span
+                        className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] ${GSC_BADGE_CLASS[gsc.category]}`}
+                        title={[gsc.coverage_state, gsc.checked_at ? `${t("list.index.checkedAt")}: ${formatDate(gsc.checked_at)}` : null]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      >
+                        {gsc.label}
                       </span>
                     ) : null}
                   </div>

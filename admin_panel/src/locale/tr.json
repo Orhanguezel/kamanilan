@@ -1330,7 +1330,7 @@
         "loading": "Yükleniyor...",
         "loadingInline": "Yükleniyor...",
         "empty": "Kayıt bulunamadı.",
-        "recordCount": "{{count}} kayıt",
+        "recordCount": "{count} kayıt",
         "reorderHint": "Sıralamayı değiştirmek için yukarı/aşağı butonlarını kullanın, ardından kaydedin.",
         "saveOrder": "Sıralamayı Kaydet",
         "savingOrder": "Kaydediliyor...",
@@ -1341,7 +1341,7 @@
           "hasVideo": "Video"
         },
         "seo": {
-          "score": "SEO {{score}}",
+          "score": "SEO {score}",
           "ready": "Hazır",
           "blocked": "Eksik",
           "gatePassed": "SEO sert kapısı geçti",
@@ -1378,7 +1378,7 @@
           "moveUp": "Yukarı taşı",
           "moveDown": "Aşağı taşı"
         },
-        "deleteConfirm": "\"{{title}}\" (ID: {{id}}) silinsin mi? Bu işlem geri alınamaz."
+        "deleteConfirm": "\"{title}\" (ID: {id}) silinsin mi? Bu işlem geri alınamaz."
       },
       "form": {
         "titles": {
@@ -1441,7 +1441,7 @@
         "publishError": "Yayın durumu güncellenemedi.",
         "orderSaved": "Sıralama kaydedildi.",
         "orderSaveError": "Sıralama kaydedilemedi.",
-        "indexRefreshed": "Google denetimi tamamlandı: {{checked}} başarılı, {{failed}} başarısız.",
+        "indexRefreshed": "Google denetimi tamamlandı: {checked} başarılı, {failed} başarısız.",
         "indexConnectionMissing": "Google Search Console bağlantısı eksik. OAuth refresh token ve site yetkisini yapılandırın.",
         "indexRefreshError": "Google indeks durumları yenilenemedi."
       },

@@ -257,6 +257,15 @@
 - [x] `news_image_queue` ve yeni reklam menü anahtarlarının `tr` değerlerini tamamla
 - [x] Kabul: admin typecheck/build + masaüstü/mobil sidebar smoke yeşil
 
+## WP-12 — Haber listesi SEO ve Google indeks görünürlüğü
+
+- [x] Haber satırlarında mevcut ortak puanlayıcıyla SEO puanı ve sert kapı durumu göster
+- [x] Hal Fiyatları `gsc_url_index` önbellek desenini ALTER kullanmadan Kaman İlan'a taşı
+- [x] Gerçek Google URL Inspection sonucunu indeksli, indekslenmedi, sorun veya denetlenmedi olarak göster
+- [x] Toplu Google denetimini kullanıcı aksiyonuna bağla; liste açılışında kota tüketme
+- [x] Google OAuth eksikse yayın durumundan indeks sonucu uydurma, açık hata göster
+- [x] Kabul: backend build + admin typecheck/build + yerel tarayıcı smoke yeşil
+
 ---
 
 ## Sıralama ve bağımlılık

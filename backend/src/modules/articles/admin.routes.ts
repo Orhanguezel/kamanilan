@@ -6,6 +6,7 @@ import { requireAuth } from "@vps/shared-backend/middleware/auth";
 import { requireAdmin } from "@vps/shared-backend/middleware/roles";
 import {
   adminListArticles,
+  adminRefreshArticleGsc,
   adminGetArticle,
   adminCreateArticle,
   adminUpdateArticle,
@@ -24,6 +25,12 @@ export async function registerArticlesAdmin(app: FastifyInstance) {
     `${BASE}`,
     { preHandler: [requireAuth, requireAdmin] },
     adminListArticles
+  );
+
+  app.post(
+    `${BASE}/gsc/refresh`,
+    { preHandler: [requireAuth, requireAdmin] },
+    adminRefreshArticleGsc,
   );
 
   app.get<{ Params: { id: string } }>(

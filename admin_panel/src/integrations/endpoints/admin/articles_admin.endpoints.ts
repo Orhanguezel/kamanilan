@@ -13,6 +13,7 @@ import type {
   ArticleCommentDto,
   ArticleCommentApprovePayload,
   AiEnhanceResult,
+  ArticleGscRefreshResult,
 } from '@/integrations/shared';
 import { cleanParams } from '@/integrations/shared';
 
@@ -26,6 +27,14 @@ export const articlesAdminApi = baseApi.injectEndpoints({
         params: cleanParams((params ?? {}) as Record<string, unknown>),
       }),
       providesTags: ['Articles'],
+    }),
+
+    refreshArticleGscAdmin: builder.mutation<ArticleGscRefreshResult, void>({
+      query: () => ({
+        url: '/admin/articles/gsc/refresh',
+        method: 'POST',
+      }),
+      invalidatesTags: ['Articles'],
     }),
 
     /* GET BY ID – GET /admin/articles/:id */
@@ -135,6 +144,7 @@ export const articlesAdminApi = baseApi.injectEndpoints({
 
 export const {
   useListArticlesAdminQuery,
+  useRefreshArticleGscAdminMutation,
   useGetArticleAdminQuery,
   useLazyGetArticleAdminQuery,
   useCreateArticleAdminMutation,
