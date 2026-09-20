@@ -17,6 +17,8 @@ CREATE TABLE `custom_pages` (
   `module_key`        VARCHAR(100)  NOT NULL DEFAULT 'kurumsal',
   `is_published`      TINYINT(1)    NOT NULL DEFAULT 0,
   `display_order`     INT           NOT NULL DEFAULT 0,
+  -- author (optional) — paylasilan customPages repository'si users+profiles join'i yapiyor
+  `author_id`         CHAR(36)      DEFAULT NULL,
   `featured_image`    VARCHAR(500)  DEFAULT NULL,
   `storage_asset_id`  CHAR(36)      DEFAULT NULL,
   `images`            JSON          NOT NULL DEFAULT (JSON_ARRAY()),
@@ -27,6 +29,7 @@ CREATE TABLE `custom_pages` (
   KEY `custom_pages_module_key_idx`   (`module_key`),
   KEY `custom_pages_is_published_idx` (`is_published`),
   KEY `custom_pages_order_idx`        (`display_order`),
+  KEY `custom_pages_author_idx`       (`author_id`),
   KEY `custom_pages_asset_idx`        (`storage_asset_id`),
   KEY `custom_pages_created_idx`      (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
