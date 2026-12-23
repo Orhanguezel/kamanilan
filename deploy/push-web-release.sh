@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Site + panel yayini: temiz origin/main yerelde derlenmis olmali (.next/standalone).
+# Site + panel yayini: temiz origin/main once deploy/build-web.sh ile yerelde derlenir.
 # Backend kaynagi canli surumden beri degismediyse sunucudaki backend yeni surume kopyalanir,
 # yalniz sharp guncellenir. Saglik denetimi gecmezse onceki surume doner. Sunucuda derleme yok.
 set -euo pipefail
