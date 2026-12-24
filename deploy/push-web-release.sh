@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Site + panel yayini: temiz origin/main once deploy/build-web.sh ile yerelde derlenir.
+# Site + panel yayini: temiz origin/main secili isci bilgisayarda derlenir (lola-site-derle).
 # Backend kaynagi canli surumden beri degismediyse sunucudaki backend yeni surume kopyalanir,
 # yalniz sharp guncellenir. Saglik denetimi gecmezse onceki surume doner. Sunucuda derleme yok.
+#   DEPLOY_SERVER=<ssh adi> deploy/push-web-release.sh                 derler ve yayinlar (koordinator kilidi gerekir)
+#   DEPLOY_SERVER=<ssh adi> deploy/push-web-release.sh --yalniz-derle  derler, sunucuya hicbir sey gondermez
 set -euo pipefail
 export LC_ALL=C
 
+BUILD_ONLY=0
+case "${1:-}" in "") ;; --yalniz-derle) BUILD_ONLY=1 ;; *) echo "Bilinmeyen secenek: $1" >&2; exit 2 ;; esac
 SERVER="${DEPLOY_SERVER:?DEPLOY_SERVER gerekli (kullanici@sunucu ya da ssh takma adi)}"
 BASE="${DEPLOY_BASE:-/var/www/vps-guezel/kamanilan}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,16 +16,42 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 git fetch -q origin main
-[[ -z "$(git status --porcelain)" ]] || { echo "Calisma agaci temiz degil." >&2; exit 1; }
+[[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Calisma agaci temiz degil." >&2; exit 1; }
 REV="$(git rev-parse HEAD)"
 [[ "$REV" == "$(git rev-parse origin/main)" ]] || { echo "Yalniz origin/main yayinlanir." >&2; exit 1; }
+[[ "$BUILD_ONLY" == 1 ]] || "$ROOT/../../calisma-plani/yayin-kapisi" "${LOLA_ARAC:?LOLA_ARAC gerekli}"
 LIVE="$(ssh "$SERVER" "cat '$BASE/current/REVISION'")"
 LIVE="$(git rev-parse --verify --quiet "$LIVE^{commit}")" || { echo "Canli surum okunamadi." >&2; exit 1; }
 git diff --quiet "$LIVE" "$REV" -- backend/src ':(exclude)backend/src/db/seed/sql' \
   || { echo "Backend kaynagi degismis; tam yayin gerekir (build-release.sh)." >&2; exit 1; }
 
-STAGE="$(mktemp -d)"
-trap 'rm -rf -- "${STAGE:?}"' EXIT
+STAGE="$(mktemp -d)" BUILD="$(mktemp -d)"
+trap 'rm -rf -- "${STAGE:?}" "${BUILD:?}"' EXIT
+git archive "$REV" frontend admin_panel backend/package.json backend/bun.lock deploy | tar -x -C "$BUILD"
+
+SITE_URL="$(ssh "$SERVER" "sed -nE 's/^NEXT_PUBLIC_SITE_URL=\"?(https:[^\" ]+[^\"\/ ]).*/\1/p' '$BASE/shared/frontend/.env' | tail -n 1")"
+[[ "$SITE_URL" =~ ^https://[a-z0-9.-]+$ ]] || { echo "Site adresi okunamadi." >&2; exit 1; }
+build() { YALNIZ_DERLE=1 DERLEME_KOPYASI="$BUILD" lola-site-derle "$SERVER" "$BASE/shared" "$REV" "$1/.next" .next-yeni -- "$2"; }
+# Backend'in sharp surumu sitenin kilidinden gelir; bagimliliklari sharp'in altina konur, backend'in kendi semver'i degismez.
+site_command='set -e; bun run build; rt=.next/calisma; mkdir -p $rt/@img
+for p in sharp @img/colour @img/sharp-linux-x64 @img/sharp-libvips-linux-x64; do cp -RL node_modules/$p $rt/$p; done
+mkdir -p $rt/sharp/node_modules
+for p in detect-libc semver; do [ -d $rt/sharp/node_modules/$p ] || cp -RL node_modules/$p $rt/sharp/node_modules/$p; done; true'
+# Panel API'yi ayni alan adindan goreli /api/v1 ile cagirir (nginx backend'e yollar). 23.12.2026: sunucudaki .env'de
+# adres `/api` diye eksikti, onunla derlenen panelin butun istekleri 404 dondu. Adresler bu yuzden kaynakta durur.
+panel_command="NEXT_PUBLIC_DEFAULT_LOCALE=tr NEXT_PUBLIC_APP_ENV=production NEXT_PUBLIC_API_URL='' NEXT_PUBLIC_API_ORIGIN='' \
+NEXT_PUBLIC_API_BASE=/api/v1 NEXT_PUBLIC_API_BASE_URL='$SITE_URL/api/v1' NEXT_PUBLIC_MEDIA_URL='$SITE_URL' \
+NEXT_PUBLIC_SOCKET_URL='$SITE_URL' NEXT_PUBLIC_SITE_URL='$SITE_URL' bun run build"
+jobs=()
+build frontend "$site_command" & jobs+=($!)
+build admin_panel "$panel_command" & jobs+=($!)
+failed=0; for j in "${jobs[@]}"; do wait "$j" || failed=1; done
+[[ "$failed" == 0 ]] || { echo "Derleme basarisiz, sunucu degismedi." >&2; exit 1; }
+if grep -rqE '"https?://[^"]*/api/?"' "$BUILD/admin_panel/.next/static/chunks"; then
+  echo "Panele surumsuz API adresi (/api) gomulmus." >&2; exit 1
+fi
+
+cd "$BUILD"
 for app in frontend admin_panel; do
   out="$app/.next/standalone"
   [[ -f "$out/server.js" && -d "$app/.next/static" ]] || { echo "$app derlenmemis." >&2; exit 1; }
@@ -32,19 +62,13 @@ for app in frontend admin_panel; do
   cp -R "$app/public" "$STAGE/$app/public"
   cp -R "$app/.next/static" "$STAGE/$app/.next/static"
 done
-mkdir -p "$STAGE/sharp/@img"
-for p in sharp @img/colour @img/sharp-linux-x64 @img/sharp-libvips-linux-x64; do
-  cp -RL "frontend/node_modules/$p" "$STAGE/sharp/$p"
-done
-# Bagimliliklari sharp'in altina konur; backend'in kendi semver surumu degismez.
-mkdir -p "$STAGE/sharp/sharp/node_modules"
-for p in detect-libc semver; do
-  [[ -d "$STAGE/sharp/sharp/node_modules/$p" ]] || cp -RL "frontend/node_modules/$p" "$STAGE/sharp/sharp/node_modules/$p"
-done
+mv frontend/.next/calisma "$STAGE/sharp"
+[[ -f "$STAGE/sharp/sharp/package.json" && -d "$STAGE/sharp/@img/sharp-linux-x64" ]] || { echo "sharp eksik." >&2; exit 1; }
 mkdir -p "$STAGE/backend"
 cp backend/package.json backend/bun.lock "$STAGE/backend/"
 cp -R deploy "$STAGE/deploy"
 printf '%s\n' "$REV" > "$STAGE/REVISION"
+[[ "$BUILD_ONLY" == 0 ]] || { echo "Yalniz derlendi, sunucu degismedi ($(du -sh "$STAGE" | cut -f1))."; exit 0; }
 
 NEW="$BASE/releases/${REV:0:7}"
 tar -C "$STAGE" -czf - . | ssh "$SERVER" "test ! -e '$NEW' && mkdir -p -- '$NEW' && tar -xzf - -C '$NEW'"
