@@ -2,7 +2,7 @@
 # Site + panel yayini: temiz origin/main secili isci bilgisayarda derlenir (lola-site-derle).
 # Backend ayri yayinlanir (../packages/yayin/arka-uc.sh kamanilan); bu surumde yalniz ona baglanti durur.
 # Saglik denetimi gecmezse onceki surume doner. Sunucuda derleme yok.
-#   DEPLOY_SERVER=<ssh adi> deploy/push-web-release.sh                 derler ve yayinlar (koordinator kilidi gerekir)
+#   DEPLOY_SERVER=<ssh adi> deploy/push-web-release.sh                 derler ve yayinlar (sunucunun yayin kilidi gerekir)
 #   DEPLOY_SERVER=<ssh adi> deploy/push-web-release.sh --yalniz-derle  derler, sunucuya hicbir sey gondermez
 set -euo pipefail
 export LC_ALL=C
@@ -19,7 +19,7 @@ git fetch -q origin main
 [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Calisma agaci temiz degil." >&2; exit 1; }
 REV="$(git rev-parse HEAD)"
 [[ "$REV" == "$(git rev-parse origin/main)" ]] || { echo "Yalniz origin/main yayinlanir." >&2; exit 1; }
-[[ "$BUILD_ONLY" == 1 ]] || "$ROOT/../../calisma-plani/yayin-kapisi" "${LOLA_ARAC:?LOLA_ARAC gerekli}"
+[[ "$BUILD_ONLY" == 1 ]] || "$ROOT/../../calisma-plani/yayin-kapisi" "${LOLA_ARAC:?LOLA_ARAC gerekli}" "$SERVER"
 STAGE="$(mktemp -d)" BUILD="$(mktemp -d)"
 trap 'rm -rf -- "${STAGE:?}" "${BUILD:?}"' EXIT
 git archive "$REV" frontend admin_panel deploy | tar -x -C "$BUILD"
