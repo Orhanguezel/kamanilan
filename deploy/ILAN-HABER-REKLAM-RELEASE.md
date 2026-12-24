@@ -50,7 +50,7 @@ prosedürü ayrıca onaylanmadan şema adımı uygulanmamalıdır.
 ## 3. Release ve PM2 sırası
 
 1. Mevcut veritabanı ile `shared/backend/.env` dosyasının yedeğini alın.
-2. Prebuilt release artifact'ini `deploy/push-release.sh` ile yükleyin.
+2. Backend'i `../packages/yayin/arka-uc.sh kamanilan`, siteyi ve paneli `deploy/push-web-release.sh` ile yayınlayın.
 3. Release installer `current` symlink'ini değiştirir ve PM2'yi ecosystem dosyasıyla
    yeniden yükler. Elle müdahale gerekirse sıralama:
 

@@ -1,7 +1,7 @@
 # Kamanilan Deploy
 
 - `deploy/push-web-release.sh`: site ve panel yayini. Derleme secili isci bilgisayarda yapilir, sunucuda derleme yok.
-- `deploy/build-release.sh` + `deploy/push-release.sh`: backend kaynagi degistiginde tam yayin; derlenmis klasorlerden paket uretir.
+- `../packages/yayin/arka-uc.sh kamanilan`: backend yayini; isci bilgisayarda derler, sunucuda dener, gecer, sorunda geri doner
 - `deploy/docker-compose.yml`: container tabanli calistirma
 - `deploy/nginx/*.conf`: production Nginx site config kaynaklari
 
@@ -16,7 +16,7 @@ DEPLOY_SERVER=<ssh adi> deploy/push-web-release.sh                  # derler ve 
 - Site ayarlari sunucudaki `shared/frontend/.env` dosyasindan okunur; panel adresleri betikte durur.
 - Surum `releases/<kisa sha>` altina acilir, `current` baglantisi ona doner; saglik denetimi gecmezse onceki surume donulur.
 - `.env` dosyalari ve `uploads/` `shared/` altinda kalir.
-- Backend kaynagi degismisse betik durur; tam yayin gerekir.
+- Backend bu yayinla degismez; surumde yalniz calisan backend'e baglanti durur.
 
 ## Nginx
 

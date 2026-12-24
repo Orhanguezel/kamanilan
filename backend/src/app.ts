@@ -14,14 +14,6 @@ import { registerErrorHandlers } from '@/core/error';
 import { registerAllRoutes } from './routes';
 import { parseCorsOrigins } from './app.helpers';
 
-// Haber toplayici cron
-import { startNewsAggregatorCron } from '@/modules/newsAggregator/cron';
-// XML feed cekim cron
-import { startXmlFeedCron } from '@/modules/xmlFeeds/cron';
-// Foto indirme kuyrugu cron
-import { startPhotoDownloadCron } from '@/modules/photoQueue/cron';
-import { startAdCron } from '@/modules/ads/cron';
-
 export async function createApp() {
   const { default: buildFastify } = (await import('fastify')) as unknown as {
     default: (opts?: Parameters<FastifyInstance['log']['child']>[0]) => FastifyInstance;
@@ -85,16 +77,6 @@ export async function createApp() {
   await registerAllRoutes(app);
 
   registerErrorHandlers(app);
-
-  // Haber toplayici bellek yogun olabilir; production'da env ile ayri worker'a alinabilir.
-  if (process.env.NEWS_AGGREGATOR_CRON_ENABLED !== 'false') {
-    startNewsAggregatorCron();
-  }
-  // XML feed cekim cron'unu baslat
-  startXmlFeedCron();
-  // Foto indirme kuyrugu cron'unu baslat
-  startPhotoDownloadCron();
-  startAdCron(app);
 
   return app;
 }
