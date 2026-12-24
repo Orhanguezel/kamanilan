@@ -31,9 +31,12 @@ git archive "$REV" frontend admin_panel backend/package.json backend/bun.lock de
 
 SITE_URL="$(ssh "$SERVER" "sed -nE 's/^NEXT_PUBLIC_SITE_URL=\"?(https:[^\" ]+[^\"\/ ]).*/\1/p' '$BASE/shared/frontend/.env' | tail -n 1")"
 [[ "$SITE_URL" =~ ^https://[a-z0-9.-]+$ ]] || { echo "Site adresi okunamadi." >&2; exit 1; }
+# Google girisi: sitedeki kimlik backend'in dogruladigi kimlikle ayni olmali, tek kaynak backend ayaridir (gizli deger degildir).
+GOOGLE_ID="$(ssh "$SERVER" "sed -nE 's/^GOOGLE_CLIENT_ID=\"?([0-9a-z.-]+)\"?$/\1/p' '$BASE/shared/backend/.env' | tail -n 1")"
+[[ "$GOOGLE_ID" == *.apps.googleusercontent.com ]] || { echo "Google istemci kimligi okunamadi." >&2; exit 1; }
 build() { YALNIZ_DERLE=1 DERLEME_KOPYASI="$BUILD" lola-site-derle "$SERVER" "$BASE/shared" "$REV" "$1/.next" .next-yeni -- "$2"; }
 # Backend'in sharp surumu sitenin kilidinden gelir; bagimliliklari sharp'in altina konur, backend'in kendi semver'i degismez.
-site_command='set -e; bun run build; rt=.next/calisma; mkdir -p $rt/@img
+site_command="export NEXT_PUBLIC_GOOGLE_CLIENT_ID=$GOOGLE_ID;"'set -e; bun run build; rt=.next/calisma; mkdir -p $rt/@img
 for p in sharp @img/colour @img/sharp-linux-x64 @img/sharp-libvips-linux-x64; do cp -RL node_modules/$p $rt/$p; done
 mkdir -p $rt/sharp/node_modules
 for p in detect-libc semver; do [ -d $rt/sharp/node_modules/$p ] || cp -RL node_modules/$p $rt/sharp/node_modules/$p; done; true'
@@ -50,6 +53,8 @@ failed=0; for j in "${jobs[@]}"; do wait "$j" || failed=1; done
 if grep -rqE '"https?://[^"]*/api/?"' "$BUILD/admin_panel/.next/static/chunks"; then
   echo "Panele surumsuz API adresi (/api) gomulmus." >&2; exit 1
 fi
+
+grep -rqF "$GOOGLE_ID" "$BUILD/frontend/.next/static" || { echo "Google girisi pakete girmemis." >&2; exit 1; }
 
 cd "$BUILD"
 for app in frontend admin_panel; do
